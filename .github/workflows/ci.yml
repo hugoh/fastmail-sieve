@@ -17,7 +17,7 @@ concurrency:
 jobs:
   # hk runs lint, type checks, the unit tests and package-check (the `ci` profile).
   hk:
-    uses: hugoh/gh-workflows/.github/workflows/hk.yml@0fb46042e4562ccf11f83bacc6c916d281379700 # v1.40.25
+    uses: hugoh/gh-workflows/.github/workflows/hk.yml@ceb93b2ed38d0534d90ed8c37d7b3cb5bee2493a # v1.43.0
     permissions:
       contents: read
       packages: read
@@ -40,7 +40,7 @@ jobs:
   release:
     needs: ci-gate
     if: github.event_name == 'push'
-    uses: hugoh/gh-workflows/.github/workflows/release.yml@0fb46042e4562ccf11f83bacc6c916d281379700 # v1.40.25
+    uses: hugoh/gh-workflows/.github/workflows/release.yml@ceb93b2ed38d0534d90ed8c37d7b3cb5bee2493a # v1.43.0
     permissions:
       contents: write
 
@@ -59,7 +59,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ needs.release.outputs.tag }}
 
-      - uses: hugoh/gh-workflows/setup@0fb46042e4562ccf11f83bacc6c916d281379700 # v1.40.25
+      - uses: hugoh/gh-workflows/setup@ceb93b2ed38d0534d90ed8c37d7b3cb5bee2493a # v1.43.0
 
       - name: Build package
         run: uv build
