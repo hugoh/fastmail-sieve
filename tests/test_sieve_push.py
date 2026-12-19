@@ -151,6 +151,32 @@ class FolderChecksTest(unittest.TestCase):
         self.assertEqual(self.fetch.call_count, 1)
 
 
+class CalendarCheckTest(unittest.TestCase):
+    def check(self, middle):
+        self.fetch = mock.Mock(return_value=[{"id": "C1", "name": "work"}])
+        patches = (
+            mock.patch("fastmail_sieve.steps.LazySources", return_value=SOURCES),
+            mock.patch("fastmail_sieve.steps.fetch_calendars", self.fetch),
+        )
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        return Session(project_with(middle=middle)).check_calendars()
+
+    def test_an_existing_calendar_passes(self):
+        result = self.check('processcalendar :calendarid "C1";')
+        self.assertEqual((result.errors, result.detail), ([], "C1 (work)"))
+
+    def test_a_missing_calendar_fails(self):
+        result = self.check('processcalendar :calendarid "GONE";')
+        self.assertIn("GONE does not exist", result.errors[0])
+
+    def test_rules_without_calendars_do_not_ask_fastmail(self):
+        result = self.check("keep;")
+        self.assertEqual((result.errors, result.detail), ([], "none used"))
+        self.fetch.assert_not_called()
+
+
 LINT_NAMES = [
     "Valid format and syntax in your rules",
     "Fetch Fastmail's generated script",
@@ -161,6 +187,7 @@ LINT_NAMES = [
     "Accepted by Fastmail's validator",
     "Valid folder stable ids",
     "Valid folder names",
+    "Valid calendar ids",
     "Warnings",
 ]
 
@@ -196,7 +223,10 @@ class StepListTest(unittest.TestCase):
         expected = [
             n
             for n in LINT_NAMES
-            if "folder" not in n and "Fetch" not in n and "validator" not in n
+            if "folder" not in n
+            and "calendar" not in n
+            and "Fetch" not in n
+            and "validator" not in n
         ]
         expected.insert(1, "Read the saved script")
         self.assertEqual(

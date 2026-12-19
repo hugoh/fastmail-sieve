@@ -8,6 +8,8 @@ from fastmail_sieve.fastmail.blocks import (
     set_blocks,
     validate_sieve,
 )
+from fastmail_sieve.fastmail.calendars import check_ids as check_calendar_ids
+from fastmail_sieve.fastmail.calendars import fetch_calendars, references
 from fastmail_sieve.fastmail.credentials import LazySources, pick
 from fastmail_sieve.fastmail.mailboxes import check_ids, check_names, fetch_mailboxes
 from fastmail_sieve.sieve.format import format_errors, format_files
@@ -134,10 +136,19 @@ class Session:
         )
 
     def folder_sources(self):
-        """name -> text to look for folder references in."""
+        """name -> text to look for folder and calendar references in."""
         if self.live:
             return {LIVE_SCRIPT: self.assembled}
         return self.rules_files()
+
+    def check_calendars(self):
+        sources = self.folder_sources()
+        if not any(references(text) for text in sources.values()):
+            return Result(detail="none used")
+        found, problems = check_calendar_ids(
+            fetch_calendars(self.credentials()), sources
+        )
+        return Result(errors=problems, detail=", ".join(found))
 
     def check_syntax(self):
         return Result(errors=_errors(check_syntax(self.assembled)))
@@ -270,6 +281,7 @@ def lint_steps(
             Step("Accepted by Fastmail's validator", session.validate, slow=True),
             Step("Valid folder stable ids", folders.check_ids, slow=True),
             Step("Valid folder names", folders.check_names),
+            Step("Valid calendar ids", session.check_calendars, slow=True),
         ]
     steps.append(Step("Warnings", lambda: session.warnings(strict)))
     return steps
