@@ -47,6 +47,9 @@ dev = [
   "ruff>=0.17.5",
   "ty>=0.0.104",
 ]
+docs = [
+  "zensical>=0.1.6",
+]
 
 [build-system]
 requires = ["hatch-vcs", "hatchling"]

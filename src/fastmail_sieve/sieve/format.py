@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from fastmail_sieve.sieve.subdomains import expand_subdomains
+
 INDENT = "  "
 OPENERS = "{(["
 CLOSERS = "})]"
@@ -109,6 +111,7 @@ def _leading_closers(code):
 
 
 def format_sieve(text):
+    text = expand_subdomains(text)
     lines = []
     depth = 0
     in_text_block = False

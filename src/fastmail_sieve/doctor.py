@@ -56,13 +56,20 @@ class Doctor:
         )
 
     def official_api(self):
-        advertised = OFFICIAL_SIEVE in require(self.session, "The session").get(
-            "capabilities", {}
-        )
-        if advertised:
-            return Result(detail="advertised: an official backend may be possible")
+        capabilities = require(self.session, "The session").get("capabilities", {})
+        if OFFICIAL_SIEVE in capabilities:
+            limit = capabilities[OFFICIAL_SIEVE].get("maxSizeScript")
+            size = (
+                "no script size limit"
+                if limit is None
+                else f"script size limit {_count(limit, 'byte')}"
+            )
+            return Result(
+                detail=f"advertised ({size}): an official backend may be possible"
+            )
         return Result(
-            detail="not advertised: using Fastmail's private SieveBlocks methods"
+            detail="not advertised (no script size limit published): using "
+            "Fastmail's private SieveBlocks methods"
         )
 
     def folders(self):
