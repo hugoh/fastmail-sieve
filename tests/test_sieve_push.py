@@ -106,6 +106,17 @@ class LintFragmentsTest(unittest.TestCase):
             ["rules/top.sieve is not formatted: run `fastmail-sieve lint --fix`"],
         )
 
+    def test_a_subdomain_directive_on_the_wrong_test_fails(self):
+        middle = (
+            "if anyof (\n"
+            "  # fastmail-sieve: with-subdomains\n"
+            '  address :domain :is "from" "a.com"\n'
+            ") {\n  stop;\n}\n"
+        )
+        (error,) = self.lint(middle=middle).errors
+        self.assertIn("middle", error)
+        self.assertIn("with-subdomains", error)
+
     def test_formatted_valid_fragments_pass(self):
         self.assertEqual(self.lint(top="if true {\n  stop;\n}\n").errors, [])
 

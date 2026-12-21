@@ -16,6 +16,7 @@ from fastmail_sieve.sieve.format import format_errors, format_files
 from fastmail_sieve.sieve.lint import check_fragments, check_markers, check_syntax
 from fastmail_sieve.sieve.report import build_rules, disabled_ui_rules
 from fastmail_sieve.sieve.script import assemble, live_fragments
+from fastmail_sieve.sieve.subdomains import subdomain_errors
 from fastmail_sieve.sieve.variables import load_report, load_variable_docs
 from fastmail_sieve.sieve.warnings import collect_warnings
 
@@ -96,7 +97,10 @@ class Session:
     def lint_fragments(self):
         fragments = self.project.read_fragments()
         files = dict(zip(self.project.fragment_files, fragments, strict=True))
-        errors = format_errors(files)
+        errors = [
+            *format_errors(files),
+            *(e for n, t in files.items() for e in subdomain_errors(n, t)),
+        ]
         error = check_fragments(*fragments)
         return Result(errors=[*errors, *([error] if error else [])])
 
