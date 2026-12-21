@@ -113,6 +113,30 @@ class NetworkStepsTest(FastmailCase):
         self.assertIn("advertised", subject.official_api().detail)
         self.assertNotIn("not advertised", subject.official_api().detail)
 
+    def test_the_official_api_reports_its_script_size_limit(self):
+        subject, _ = doctor(SESSION_ONLY)
+        subject.credentials()
+        subject.reachable()
+        subject.session["capabilities"]["urn:ietf:params:jmap:sieve"] = {
+            "maxSizeScript": 65536
+        }
+        self.assertIn("script size limit 65536 bytes", subject.official_api().detail)
+
+    def test_an_official_api_with_no_size_limit_says_so(self):
+        subject, _ = doctor(SESSION_ONLY)
+        subject.credentials()
+        subject.reachable()
+        subject.session["capabilities"]["urn:ietf:params:jmap:sieve"] = {
+            "maxSizeScript": None
+        }
+        self.assertIn("no script size limit", subject.official_api().detail)
+
+    def test_without_the_official_api_no_size_limit_is_published(self):
+        subject, _ = doctor(SESSION_ONLY)
+        subject.credentials()
+        subject.reachable()
+        self.assertIn("no script size limit published", subject.official_api().detail)
+
     def test_folders_use_the_api_token_when_there_is_one(self):
         subject, _ = doctor(BOTH)
         subject.credentials()
