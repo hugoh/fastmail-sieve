@@ -1,0 +1,18 @@
+[project]
+site_name = "fastmail-sieve"
+site_url = "https://fastmail-sieve.larve.net/"
+exclude_docs = """
+fastmail-api.md
+jmapc.md
+"""
+repo_url = "https://github.com/hugoh/fastmail-sieve"
+nav = [
+  { "Home" = "index.md" },
+  { "How it works" = "how-it-works.md" },
+  { "Commands" = "commands.md" },
+  { "Credentials" = "credentials.md" },
+  { "Writing rules" = "writing-rules.md" },
+  { "Reading explain" = "explain.md" },
+  { "Migrating UI rules" = "migrating.md" },
+  { "Fastmail-Sieve-Sync" = "sieve-sync.md" },
+]

@@ -18,6 +18,10 @@ ty = "0.0.115"
 description = "Run the test suite"
 run = "uv run coverage run -m unittest discover -s tests -t . && uv run coverage report"
 
+[tasks.pages-build]
+description = "Build the documentation site"
+run = "uv run --group docs zensical build --clean --strict"
+
 [tasks.package-check]
 description = "Build the sdist and wheel, validate the metadata and install the wheel in a clean env"
 run = """
