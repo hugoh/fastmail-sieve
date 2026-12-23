@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   pages:
-    uses: hugoh/gh-workflows/.github/workflows/pages.yml@b6de28b251bf293079c8ca2da5937070fd4e5dd7 # v1.44.0
+    uses: hugoh/gh-workflows/.github/workflows/pages.yml@a685ca182ddd031c5e2855e0d4d0a806725a365f # v1.50.2
     permissions:
       contents: read
       pages: write
