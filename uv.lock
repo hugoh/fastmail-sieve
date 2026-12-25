@@ -461,7 +461,7 @@ requires-dist = [
     { name = "keyring", specifier = ">=25" },
     { name = "requests", specifier = ">=2.32,<3" },
     { name = "rich", specifier = ">=15,<16" },
-    { name = "sievelib", specifier = ">=1.6,<1.7" },
+    { name = "sievelib", specifier = ">=1.7,<1.8" },
     { name = "urllib3", specifier = ">=2.2,<3" },
 ]
 
@@ -951,14 +951,14 @@ wheels = [
 
 [[package]]
 name = "sievelib"
-version = "1.6.0"
+version = "1.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2e/73/416647b12960620b3d61946c23fd2598eee59f64a9c4d5dfdd65a0b09c61/sievelib-1.6.0.tar.gz", hash = "sha256:55c11ad3f404aac5ff0f4ec9e0ae354e1d803aed72c44524598d25deac86b0b8", size = 46172, upload-time = "2026-10-14T12:50:44.637Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c9/5a/2295ea4994208d7b6743bc4ded9b99f598a2cf972323a728575a971b6da1/sievelib-1.7.0.tar.gz", hash = "sha256:b7e55e9c61e15a3f1c43e2e40cf80daae280f3eb52099759d9f7822456d3b8cd", size = 47585, upload-time = "2026-12-16T07:50:39.255Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3e/06/9d1ef10ee73ba5041f01bbdbdb07c5bddfbc7b1aec71f5dd264c1549b86a/sievelib-1.6.0-py3-none-any.whl", hash = "sha256:6c6f82843db8128b50585c119b3912b0b09c5dc97b3074b251685c3ee4850287", size = 45210, upload-time = "2026-10-14T12:50:43.24Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/94/cd380a0fa29de138fd578292072565ca8af4851c0902f0f2afc55b26d492/sievelib-1.7.0-py3-none-any.whl", hash = "sha256:1d826a81e5bcd33b1e185bfa5cadb991e1d42519a682fb3747db30df15ad4f00", size = 46500, upload-time = "2026-12-16T07:50:37.972Z" },
 ]
 
 [[package]]
