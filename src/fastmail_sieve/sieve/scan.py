@@ -29,3 +29,9 @@ def classify(text):
             start, end = token.span(group)
             kinds[start:end] = [kind] * (end - start)
     return kinds
+
+
+def without_comments(text):
+    return "".join(
+        char for char, kind in zip(text, classify(text), strict=True) if kind != COMMENT
+    )

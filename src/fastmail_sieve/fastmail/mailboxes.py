@@ -2,6 +2,7 @@ import re
 
 from fastmail_sieve.fastmail.jmap import MAIL, invoke
 from fastmail_sieve.sieve.format import canonical_inbox, sieve_folder_name
+from fastmail_sieve.sieve.scan import without_comments
 from fastmail_sieve.ui.tables import safe_text, strip_variation_selectors
 
 USING = ["urn:ietf:params:jmap:core", MAIL]
@@ -39,7 +40,7 @@ def with_paths(mailboxes):
 def references(text):
     """Return (id, fallback name or None) for every mailbox id the script uses."""
     found = []
-    for match in REFERENCE.finditer(text):
+    for match in REFERENCE.finditer(without_comments(text)):
         if match.group(1):
             found.append((match.group(1), match.group(2)))
         else:

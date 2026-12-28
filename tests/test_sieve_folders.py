@@ -47,6 +47,14 @@ class ReferencesTest(unittest.TestCase):
             references(text), [("A1", "INBOX.a"), ("B2", None), ("C3", "x")]
         )
 
+    def test_a_commented_out_rule_refers_to_nothing(self):
+        text = (
+            '# fileinto :mailboxid "OLD" "INBOX.old";\n'
+            '/* if mailboxidexists "OLD" {\n} */\n'
+            'fileinto :mailboxid /* "OLD" */ "A1" "INBOX.#a"; # "OLD"\n'
+        )
+        self.assertEqual(references(text), [("A1", "INBOX.#a")])
+
 
 def all_problems(boxes, files):
     return check_ids(boxes, files)[1] + check_names(boxes, files)[1]
