@@ -307,25 +307,43 @@ def _ui_senders(queries):
     return senders
 
 
+SENDER_KINDS = {
+    (":is", None): "address",
+    (":is", ":all"): "address",
+    (":is", ":domain"): "domain",
+    (":matches", ":domain"): "domain glob",
+}
+
+
 def _custom_senders(test):
+    """(kind, value) for each sender that an `address "from"` test names."""
     if test.name in ("allof", "anyof"):
         return [s for sub in test.arguments["tests"] for s in _custom_senders(sub)]
     if test.name != "address":
         return []
     arguments = test.arguments
-    if "from" not in [
-        h.lower() for h in _unquote(arguments["header-list"]) if isinstance(h, str)
-    ] and (_unquote(arguments["header-list"]) != "from"):
+    if "from" not in [h.lower() for h in _as_list(arguments["header-list"])]:
         return []
-    if arguments.get("match-type", ":is") != ":is":
+    kind = SENDER_KINDS.get(
+        (arguments.get("match-type", ":is"), arguments.get("address-part"))
+    )
+    if kind is None:
         return []
-    kind = "domain" if arguments.get("address-part") == ":domain" else "address"
-    keys = _unquote(arguments["key-list"])
-    return [(kind, key.lower()) for key in (keys if isinstance(keys, list) else [keys])]
+    return [(kind, key.lower()) for key in _as_list(arguments["key-list"])]
+
+
+def _as_list(value):
+    values = _unquote(value)
+    return values if isinstance(values, list) else [values]
 
 
 def _domain(value):
     return value.split("@")[-1]
+
+
+def _glob(pattern):
+    """A Sieve `:matches` pattern (`*` and `?`) as a regular expression."""
+    return re.escape(pattern).replace(r"\*", ".*").replace(r"\?", ".")
 
 
 def _overlaps(sender, ui_sender):
@@ -336,4 +354,6 @@ def _overlaps(sender, ui_sender):
             ("@" not in ui_sender or ui_sender.startswith("@"))
             and _domain(value) == bare
         )
-    return _domain(ui_sender) == value or _domain(ui_sender).endswith("." + value)
+    if kind == "domain glob":
+        return re.fullmatch(_glob(value), _domain(ui_sender)) is not None
+    return _domain(ui_sender) == value

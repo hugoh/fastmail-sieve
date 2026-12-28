@@ -119,6 +119,15 @@ class WarningTest(unittest.TestCase):
         rules = build({"rules/middle.sieve": custom}, ui_rule("a@b.c", LABEL))
         self.assertTrue(any("both apply" in w for w in rules[0].warnings))
 
+    def test_the_table_does_not_overstate_a_conditional_overlap(self):
+        custom = (
+            'if allof(address :is "from" "a@b.c", header :is "subject" "x") '
+            '{ fileinto "INBOX.X"; stop; }\n'
+        )
+        mine, ui = build({"rules/middle.sieve": custom}, ui_rule("a@b.c", LABEL))
+        self.assertIn("applies only when this rule does not", mine.warnings[0])
+        self.assertIn("applies only when that rule does not", ui.warnings[0])
+
     def test_bottom_rule_runs_after_the_ui_rule(self):
         rules = build({"rules/bottom.sieve": FINANCE}, ui_rule("a@b.c", LABEL))
         ui = rules[0]
