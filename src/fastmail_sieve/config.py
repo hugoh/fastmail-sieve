@@ -4,8 +4,10 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
+from fastmail_sieve.sieve.script import BLOCK_NAMES as FRAGMENT_NAMES
+from fastmail_sieve.sieve.script import join_files
+
 CONFIG_FILE = "fastmail-sieve.toml"
-FRAGMENT_NAMES = ("top", "middle", "bottom")
 OPTIONS = ("rules-dir", "variables-file")
 
 
@@ -28,6 +30,26 @@ def _trusted(directory):
     return info.st_uid == os.getuid() and not info.st_mode & stat.S_IWOTH
 
 
+def _split_names(root, fragment):
+    """The files of a fragment kept as a directory (`rules/middle/*.sieve` instead
+    of `rules/middle.sieve`), in the order they run; empty if it is not split."""
+    directory = root / fragment.removesuffix(".sieve")
+    if not directory.is_dir():
+        return ()
+    names = sorted(
+        path.name
+        for path in directory.glob("*.sieve")
+        if path.is_file() and not path.name.startswith(".")
+    )
+    if names and directory.is_symlink():
+        raise RuntimeError(f"{fragment.removesuffix('.sieve')} must not be a symlink")
+    if names and (root / fragment).exists():
+        raise RuntimeError(
+            f"both {fragment} and {fragment.removesuffix('.sieve')}/ exist: keep one"
+        )
+    return tuple(f"{fragment.removesuffix('.sieve')}/{name}" for name in names)
+
+
 def find_root(start):
     """The nearest directory, from `start` upwards, that has a config file or a
     rules fragment. `start` is the user's own choice; a parent must be trusted."""
@@ -36,7 +58,8 @@ def find_root(start):
         if directory != start and not _trusted(directory):
             continue
         if (directory / CONFIG_FILE).is_file() or any(
-            (directory / name).is_file() for name in fragments
+            (directory / name).is_file() or _split_names(directory, name)
+            for name in fragments
         ):
             return directory
     return None
@@ -101,7 +124,8 @@ class Project:
 
     @property
     def fragment_files(self):
-        """The three fragment files, named relative to the root (as shown to users)."""
+        """The three fragments, named relative to the root (as shown to users). One
+        that is split has a directory of files instead: see `split_names`."""
         return self.config.fragment_files
 
     @property
@@ -111,10 +135,35 @@ class Project:
     def path(self, name):
         return self.root / name
 
+    def split_names(self, fragment):
+        """The files a split fragment is made of, or nothing if it is one file."""
+        return _split_names(self.root, fragment)
+
+    @property
+    def rules_files(self):
+        """Every rules file, in the order they run."""
+        return tuple(
+            name
+            for fragment in self.fragment_files
+            for name in self.split_names(fragment) or (fragment,)
+        )
+
+    def read_files(self):
+        """name -> text of every rules file, in the order they run."""
+        return {name: self._read(name) for name in self.rules_files}
+
     def read_fragments(self):
-        names = self.fragment_files
+        """The text of the three blocks, a split one joined from its files."""
+        return tuple(
+            join_files({Path(name).name: self._read(name) for name in names})
+            if (names := self.split_names(fragment))
+            else self._read(fragment)
+            for fragment in self.fragment_files
+        )
+
+    def _read(self, name):
         try:
-            return tuple(self.path(name).read_text(encoding="utf-8") for name in names)
+            return self.path(name).read_text(encoding="utf-8")
         except FileNotFoundError as error:
             missing = Path(error.filename).relative_to(self.root).as_posix()
             raise RuntimeError(

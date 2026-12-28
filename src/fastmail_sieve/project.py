@@ -44,6 +44,9 @@ def scaffold(project):
     files[project.variables_file] = VARIABLES_TEMPLATE
     created, kept = [], []
     for relative, content in files.items():
+        if relative in project.fragment_files and project.split_names(relative):
+            kept.append(f"{relative.removesuffix('.sieve')}/")
+            continue
         target = project.path(relative)
         if target.exists():
             kept.append(relative)

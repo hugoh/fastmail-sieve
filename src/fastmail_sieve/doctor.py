@@ -25,7 +25,7 @@ class Doctor:
 
     def project(self):
         project = self._project
-        files = project.fragment_files
+        files = project.rules_files
         problems = [
             f"{name} is missing" for name in files if not project.path(name).is_file()
         ]
@@ -34,7 +34,9 @@ class Doctor:
             problems.append(f"{variables} is missing")
         if problems:
             problems.append("create what is missing with `fastmail-sieve init`")
-        return Result(errors=problems, detail=f"{len(files)} fragments, {variables}")
+        count = len(project.fragment_files)
+        split = f" in {len(files)} files" if len(files) != count else ""
+        return Result(errors=problems, detail=f"{count} fragments{split}, {variables}")
 
     def credentials(self):
         self.sources = gather()

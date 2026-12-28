@@ -5,7 +5,7 @@
 | `init` | Create `rules/`, `variables.toml` and a `.gitignore` line; never overwrites. `--remote` also adds the managed blocks to Fastmail's script (once, asks first); `--convert-markers` also replaces Sieve-Sync's marker comments with this tool's own (one way) |
 | `auth` | Check the token and cookie against Fastmail and store them in the keychain. `auth status` shows which credentials are available and where each comes from |
 | `doctor` | Check the project files, the credentials and what Fastmail lets them do |
-| `pull` | Overwrite the three fragments with Fastmail's managed blocks. It lists the files with local changes and asks first (`--yes` skips the question) |
+| `pull` | Overwrite the three fragments with Fastmail's managed blocks. It lists the files with local changes, and those it would delete from a [split fragment](writing-rules.md#splitting-a-long-file), and asks first (`--yes` skips the question) |
 | `push` | Check everything, show the diff, ask, push the managed blocks, then verify with a fresh pull. `--yes` skips the question |
 | `diff` | Show what a push would change (`+` added, `-` removed) |
 | `assemble` | Print the full script (Fastmail's parts plus your fragments); `--output FILE` writes it |

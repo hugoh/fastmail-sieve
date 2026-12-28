@@ -131,6 +131,12 @@ FASTMAIL_REQUIRE = (
 )
 
 
+def check_file(name, text):
+    """Each rules file must be valid on its own; the error's line is the file's."""
+    error = check_syntax(FASTMAIL_REQUIRE.rstrip("\n") + " " + text)
+    return f"{name}: {error}" if error else None
+
+
 def check_fragments(*fragments):
     if any(contains_marker(f) for f in fragments):
         return "fragments must not contain managed-block markers"

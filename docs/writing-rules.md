@@ -13,6 +13,37 @@ supply rules), otherwise run from the project itself or use `-C`. An optional
 `fastmail-sieve.toml` in the project root can set `rules-dir` and
 `variables-file`; both must be relative paths that stay inside the project.
 
+## Splitting a long file
+
+When a fragment gets long, keep it as a directory of files instead:
+`rules/middle/*.sieve` in place of `rules/middle.sieve` (the same works for
+`top` and `bottom`). Fastmail has no `include`, so the files are joined into the
+one block, in name order. Number them to make the order clear:
+
+```text
+rules/
+  top.sieve
+  middle/
+    10-security.sieve
+    20-money.sieve
+    90-catch-all.sieve
+  bottom.sieve
+```
+
+- Each file must be valid on its own: an `if`/`elsif` chain cannot continue in
+  the next file. Start each file with its own guard, such as
+  `if not string :is "${stop}" "Y" { ... }`.
+- Names use letters, digits, `.`, `_` and `-`. Keep either the file or the
+  directory, not both. Hidden files and other extensions are ignored.
+- In Fastmail's script each file starts with a
+  `#### Managed by fastmail-sieve: file 20-money.sieve ####` comment. `pull`
+  uses those comments to put the rules back into the right files, so leave them
+  where they are if you edit the script in Fastmail. If they are missing,
+  `pull` stops and changes nothing. After splitting a file, `push` before you
+  `pull`.
+- `pull` also deletes a local file that Fastmail's script does not have. It
+  lists the file and asks first.
+
 ## Folder ids and names
 
 Rules file mail with `fileinto :mailboxid "ID" "name"`. The id is what Fastmail

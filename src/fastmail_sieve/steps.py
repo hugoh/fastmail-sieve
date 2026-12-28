@@ -13,7 +13,12 @@ from fastmail_sieve.fastmail.calendars import fetch_calendars, references
 from fastmail_sieve.fastmail.credentials import LazySources, pick
 from fastmail_sieve.fastmail.mailboxes import check_ids, check_names, fetch_mailboxes
 from fastmail_sieve.sieve.format import format_errors, format_files
-from fastmail_sieve.sieve.lint import check_fragments, check_markers, check_syntax
+from fastmail_sieve.sieve.lint import (
+    check_file,
+    check_fragments,
+    check_markers,
+    check_syntax,
+)
 from fastmail_sieve.sieve.report import build_rules, disabled_ui_rules
 from fastmail_sieve.sieve.script import assemble, live_fragments
 from fastmail_sieve.sieve.subdomains import subdomain_errors
@@ -85,7 +90,7 @@ class Session:
         self._sources = None
 
     def format_rules(self):
-        names = self.project.fragment_files
+        names = self.project.rules_files
         changed = format_files([self.project.path(name) for name in names])
         if changed:
             shown = [
@@ -95,14 +100,15 @@ class Session:
         return Result(detail="already formatted")
 
     def lint_fragments(self):
-        fragments = self.project.read_fragments()
-        files = dict(zip(self.project.fragment_files, fragments, strict=True))
+        files = self.project.read_files()
         errors = [
             *format_errors(files),
             *(e for n, t in files.items() for e in subdomain_errors(n, t)),
         ]
-        error = check_fragments(*fragments)
-        return Result(errors=[*errors, *([error] if error else [])])
+        syntax = [e for n, t in files.items() if (e := check_file(n, t))]
+        if not syntax:
+            syntax = _errors(check_fragments(*self.project.read_fragments()))
+        return Result(errors=[*errors, *syntax])
 
     def credentials(self, session_required=True):
         if self._sources is None:
@@ -135,9 +141,11 @@ class Session:
 
     def rules_files(self):
         """name -> text of the rules being judged."""
-        return dict(
-            zip(self.project.fragment_files, self.fragment_texts(), strict=True)
-        )
+        if self.live:
+            return dict(
+                zip(self.project.fragment_files, self.fragment_texts(), strict=True)
+            )
+        return self.project.read_files()
 
     def folder_sources(self):
         """name -> text to look for folder and calendar references in."""
