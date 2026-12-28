@@ -11,7 +11,8 @@ project from any subdirectory, or use `-C DIR`; a parent directory is only
 used if you own it and it is not world-writable (so a shared `/tmp` can never
 supply rules), otherwise run from the project itself or use `-C`. An optional
 `fastmail-sieve.toml` in the project root can set `rules-dir` and
-`variables-file`; both must be relative paths that stay inside the project.
+`variables-file`; both must be relative paths that stay inside the project. A rules file that is a
+symlink to somewhere outside the project is refused.
 
 ## Splitting a long file
 

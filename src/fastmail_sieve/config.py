@@ -133,7 +133,12 @@ class Project:
         return self.config.variables_file
 
     def path(self, name):
-        return self.root / name
+        """Where a project file is. A cloned repository controls its symlinks, so
+        one that leads out of the project is refused: commands write to these."""
+        path = self.root / name
+        if not path.resolve().is_relative_to(self.root.resolve()):
+            raise RuntimeError(f"{name} is a link to outside the project")
+        return path
 
     def split_names(self, fragment):
         """The files a split fragment is made of, or nothing if it is one file."""

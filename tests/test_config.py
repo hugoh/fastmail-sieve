@@ -9,6 +9,8 @@ from unittest import mock
 from fastmail_sieve import config
 from fastmail_sieve.cli import main
 from fastmail_sieve.config import Config, Project, find_root, load_config
+from fastmail_sieve.project import scaffold
+from fastmail_sieve.steps import Session
 
 
 class InTempDir(unittest.TestCase):
@@ -110,6 +112,44 @@ class PathsStayInsideTheProjectTest(InTempDir):
         (self.root / "link").symlink_to(outside.name)
         with self.assertRaisesRegex(RuntimeError, "rules-dir.*inside the project"):
             self.load('rules-dir = "link"\n')
+
+    def outside_file(self, text):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        path = Path(outside.name) / "outside.sieve"
+        path.write_text(text)
+        return path
+
+    def test_a_rules_file_that_links_out_of_the_project_is_never_touched(self):
+        outside = self.outside_file("IF true { stop; }\n")
+        (self.root / "rules").mkdir()
+        (self.root / "rules/top.sieve").symlink_to(outside)
+        project = Project.load(self.root)
+        for use in (project.read_files, Session(project).format_rules):
+            with self.assertRaisesRegex(RuntimeError, "top.sieve.*outside the project"):
+                use()
+        self.assertEqual(outside.read_text(), "IF true { stop; }\n")
+
+    def test_the_default_rules_directory_may_not_link_out_either(self):
+        outside = self.outside_file("")
+        (self.root / "rules").symlink_to(outside.parent)
+        with self.assertRaisesRegex(RuntimeError, "outside the project"):
+            scaffold(Project.load(self.root))
+        self.assertEqual(list(outside.parent.iterdir()), [outside])
+
+    def test_init_does_not_follow_a_gitignore_out_of_the_project(self):
+        outside = self.outside_file("")
+        (self.root / ".gitignore").symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "outside the project"):
+            scaffold(Project.load(self.root))
+        self.assertEqual(outside.read_text(), "")
+
+    def test_a_link_that_stays_inside_the_project_is_fine(self):
+        (self.root / "rules").mkdir()
+        (self.root / "shared.sieve").write_text("stop;\n")
+        (self.root / "rules/top.sieve").symlink_to(self.root / "shared.sieve")
+        path = Project.load(self.root).path("rules/top.sieve")
+        self.assertEqual(path.read_text(), "stop;\n")
 
     def test_nested_relative_paths_are_fine(self):
         loaded = self.load('rules-dir = "a/b"\nvariables-file = "c/d.toml"\n')

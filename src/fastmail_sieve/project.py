@@ -19,8 +19,8 @@ VARIABLES_TEMPLATE = """\
 IGNORED = "rules.sieve"
 
 
-def _gitignore(root):
-    path = root / ".gitignore"
+def _gitignore(project):
+    path = project.path(".gitignore")
     if not path.exists():
         path.write_text(f"{IGNORED}\n", encoding="utf-8")
         return True
@@ -36,7 +36,6 @@ def _gitignore(root):
 
 def scaffold(project):
     """Create the files of a rules project that do not exist yet; never overwrite one."""
-    root = project.root
     files = {
         path: FRAGMENT_HEADERS[name]
         for name, path in zip(FRAGMENT_NAMES, project.fragment_files, strict=True)
@@ -54,5 +53,5 @@ def scaffold(project):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         created.append(relative)
-    (created if _gitignore(root) else kept).append(".gitignore")
+    (created if _gitignore(project) else kept).append(".gitignore")
     return created, kept
