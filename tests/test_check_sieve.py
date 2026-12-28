@@ -1,6 +1,13 @@
 import unittest
 
-from fastmail_sieve.sieve.lint import check_fragments, check_markers, check_syntax
+from fastmail_sieve.sieve.lint import (
+    FASTMAIL_REQUIRE,
+    check_file,
+    check_fragments,
+    check_markers,
+    check_syntax,
+)
+from fastmail_sieve.sieve.report import build_rules, render
 from fastmail_sieve.sieve.script import MARKER_START
 
 REQUIRE = (
@@ -40,6 +47,42 @@ class SyntaxTest(unittest.TestCase):
 
     def test_rejects_unknown_command(self):
         self.assertIsNotNone(check_syntax(REQUIRE + 'bogus "x";\n'))
+
+
+class RequiredExtensionsTest(unittest.TestCase):
+    """Commands of extensions that Fastmail's own `require` line loads."""
+
+    VALID = (
+        'if mailboxexists "INBOX.a" { keep; }',
+        'if mailboxexists ["INBOX.a", "INBOX.b"] { keep; }',
+        "if duplicate { discard; }",
+        'if duplicate :header "X-Id" :handle "h" :seconds 60 :last { discard; }',
+        'if duplicate :uniqueid "${id}" { discard; }',
+        "if anyof (duplicate, not duplicate :last) { discard; }",
+        'if allof (duplicate :handle "h", true) { if duplicate { stop; } }',
+        'snooze "09:00";',
+        'snooze :mailboxid "P1" :weekdays ["1", "5"] :tzid "Europe/Paris" '
+        ':addflags ["$new"] :removeflags "a" ["09:00", "17:00"];',
+        'snooze :mailbox "INBOX.a" "09:00";',
+        'log "filed";',
+    )
+
+    def test_they_are_accepted_and_can_be_explained(self):
+        for text in self.VALID:
+            with self.subTest(text=text):
+                self.assertIsNone(check_file("top", text))
+                rules = build_rules({"rules/top.sieve": text}, FASTMAIL_REQUIRE, {})
+                self.assertIn(text.split()[0], ("if", *render(rules).split()))
+
+    def test_bad_arguments_are_still_errors(self):
+        for text in (
+            "snooze;",
+            "if duplicate :handle { keep; }",
+            'if duplicate "x" { keep; }',
+            "log;",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(check_file("top", text))
 
 
 class FragmentsTest(unittest.TestCase):

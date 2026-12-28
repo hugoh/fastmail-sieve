@@ -102,6 +102,64 @@ class StringCommand(commands.TestCommand):
     ]
 
 
+def _option(name, type):
+    return {
+        "name": name,
+        "type": ["tag"],
+        "values": [f":{name}"],
+        "extra_arg": {"type": type},
+        "required": False,
+    }
+
+
+class MailboxexistsCommand(commands.TestCommand):
+    extension = "mailbox"
+    args_definition = [
+        {"name": "mailbox-names", "type": _STRING + ["stringlist"], "required": True}
+    ]
+
+
+class DuplicateCommand(commands.TestCommand):
+    """All its arguments are optional, so only the token after the test ends it:
+    sievelib then calls `reassign_arguments`, as it does for `hasflag`."""
+
+    extension = "duplicate"
+    non_deterministic_args = True
+    _ended = False
+    args_definition = [
+        _option("handle", _STRING),
+        _option("header", _STRING),
+        _option("uniqueid", _STRING),
+        _option("seconds", ["number"]),
+        {"name": "last", "type": ["tag"], "values": [":last"], "required": False},
+    ]
+
+    def reassign_arguments(self):
+        self._ended = True
+
+    def iscomplete(self, atype=None, avalue=None):
+        return self._ended and super().iscomplete(atype, avalue)
+
+
+class SnoozeCommand(commands.ActionCommand):
+    extension = "vnd.cyrus.snooze"
+    args_definition = [
+        _option("mailbox", _STRING),
+        _option("mailboxid", _STRING),
+        _option("specialuse", _STRING),
+        _option("addflags", _STRING + ["stringlist"]),
+        _option("removeflags", _STRING + ["stringlist"]),
+        _option("weekdays", _STRING + ["stringlist"]),
+        _option("tzid", _STRING),
+        {"name": "times", "type": _STRING + ["stringlist"], "required": True},
+    ]
+
+
+class LogCommand(commands.ActionCommand):
+    extension = "vnd.cyrus.log"
+    args_definition = [{"name": "message", "type": _STRING, "required": True}]
+
+
 commands.comparator["extra_arg"]["values"].append('"i;ascii-numeric"')
 
 commands.add_commands(
@@ -113,6 +171,10 @@ commands.add_commands(
         ProcesscalendarCommand,
         JmapqueryCommand,
         MailboxidexistsCommand,
+        MailboxexistsCommand,
+        DuplicateCommand,
+        SnoozeCommand,
+        LogCommand,
     ]
 )
 
