@@ -260,10 +260,7 @@ def _inspect_environment(environ):
     missing = [n for n in (ENV_TOKEN, ENV_COOKIE) if not environ.get(n)]
     set_half = next((n for n in (ENV_TOKEN, ENV_COOKIE) if environ.get(n)), None)
     note = f"{set_half} is set but {missing[0]} is missing" if len(missing) == 1 else ""
-    found = _found(
-        _session(environ.get(ENV_TOKEN), environ.get(ENV_COOKIE)),
-        _api(environ.get(ENV_API_TOKEN)),
-    )
+    found = _from_environment(environ)
     if found is None:
         return SourceStatus("environment", "incomplete", detail=note)
     tiers = tuple(kind for kind in ("session", "api") if found[kind])

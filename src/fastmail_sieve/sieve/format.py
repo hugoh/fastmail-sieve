@@ -101,16 +101,14 @@ def format_errors(files):
     ]
 
 
-def format_files(paths, check=False):
-    """Format files in place (or only look, with `check`); return the ones that differ."""
-    unformatted = []
+def format_files(paths):
+    """Format files in place; return the ones that changed."""
+    changed = []
     for name in paths:
         path = Path(name)
         original = path.read_text(encoding="utf-8")
         formatted = format_sieve(original)
-        if formatted == original:
-            continue
-        unformatted.append(name)
-        if not check:
+        if formatted != original:
             path.write_text(formatted, encoding="utf-8")
-    return unformatted
+            changed.append(name)
+    return changed

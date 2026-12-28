@@ -280,14 +280,9 @@ class FormatFilesTest(unittest.TestCase):
         self.assertEqual(format_files([str(self.path)]), [str(self.path)])
         self.assertEqual(self.path.read_text(), "if true {\n  stop;\n}\n")
 
-    def test_check_reports_without_changing_the_file(self):
-        self.path.write_text("if true {\nstop;\n}\n")
-        self.assertEqual(format_files([str(self.path)], check=True), [str(self.path)])
-        self.assertEqual(self.path.read_text(), "if true {\nstop;\n}\n")
-
     def test_formatted_files_are_not_reported(self):
         self.path.write_text("if true {\n  stop;\n}\n")
-        self.assertEqual(format_files([str(self.path)], check=True), [])
+        self.assertEqual(format_files([str(self.path)]), [])
 
 
 if __name__ == "__main__":
