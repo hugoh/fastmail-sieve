@@ -71,7 +71,9 @@ address :domain :matches "from" [
 `lint --fix` adds a `"*.chase.com"` entry after each plain domain, so Fastmail
 gets exact `:matches` globs with no regex to compile. `lint` reports a list that
 is missing entries, a `*.domain` entry with no `domain` entry, and the comment
-on any other kind of test. Lists without the comment are never changed, so use
+on any other kind of test. The list can only hold quoted domains and `#`
+comments, and its closing `]` goes on a line of its own; `lint` reports anything
+else and `--fix` leaves that list alone. Lists without the comment are never changed, so use
 a separate `address :domain :is` test for a domain that must not match its
 subdomains. A `*.tld` entry (such as `"*.sncf"`) is allowed on its own, and a
 glob entry with other wildcards is left as it is.

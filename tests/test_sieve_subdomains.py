@@ -102,6 +102,23 @@ class SubdomainErrorsTest(unittest.TestCase):
         self.assertIn("middle:2", error)
         self.assertEqual(format_sieve(text), text)
 
+    def test_a_list_with_anything_but_domains_in_it_is_an_error_and_untouched(self):
+        closed_on_the_last_entry = (
+            f'if anyof (\n  {DIRECTIVE}\n  address :domain :matches "from" [\n'
+            '    "a.com",\n    "b.com"]\n) {\n  fileinto "Bank";\n}\n'
+            'if address :is "from" [\n  "x@y.com"\n] {\n  keep;\n}\n'
+        )
+        for text in (
+            closed_on_the_last_entry,
+            rule('"a.com", /* my bank */', '"b.com"'),
+            rule('"a.com", "b', '.com"'),
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn('"*.', format_sieve(text))
+                (error,) = subdomain_errors("middle", text)
+                self.assertIn("middle:2", error)
+                self.assertIn("`]` on a line of its own", error)
+
     def test_directive_without_a_test_is_an_error(self):
         (error,) = subdomain_errors("middle", DIRECTIVE + "\n")
         self.assertIn("middle:1", error)

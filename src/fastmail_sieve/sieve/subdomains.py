@@ -65,6 +65,17 @@ def _find_blocks(lines):
         if closing is None:
             errors.append((number, "`with-subdomains` list is never closed"))
             continue
+        if any(
+            TOKEN.sub("", line).strip(" \t,") for line in lines[opening + 1 : closing]
+        ):
+            errors.append(
+                (
+                    number,
+                    "a `with-subdomains` list can only hold quoted domains and `#` "
+                    "comments, with the closing `]` on a line of its own",
+                )
+            )
+            continue
         blocks.append((index, opening, closing))
     return blocks, errors
 
