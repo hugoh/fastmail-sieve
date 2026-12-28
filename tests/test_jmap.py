@@ -502,6 +502,17 @@ class RetryTest(unittest.TestCase):
             self.call(WRITE)
         self.assertEqual(len(self.server.seen), 1)
 
+    def test_a_retry_after_does_not_make_a_write_repeatable(self):
+        for status in (413, 503):
+            with self.subTest(status=status):
+                self.server.seen.clear()
+                self.script(
+                    (status, {"Retry-After": "1"}, None), (200, None, {"ok": True})
+                )
+                with self.assertRaisesRegex(RuntimeError, f"HTTP {status}"):
+                    self.call(WRITE)
+                self.assertEqual(len(self.server.seen), 1)
+
     def test_a_write_is_not_repeated_when_the_answer_is_lost(self):
         self.script((None, None, None), (200, None, {"ok": True}))
         with self.assertRaisesRegex(RuntimeError, "Could not reach Fastmail"):

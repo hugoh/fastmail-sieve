@@ -49,8 +49,10 @@ def _pause(tries):
 class _Retry(Retry):
     """Retry with a real pause before every retry (urllib3 retries a connection
     error at once), jitter, a ceiling on how long a `Retry-After` can make us
-    wait, and a deadline after which no new retry starts."""
+    wait, and a deadline after which no new retry starts. By default urllib3 also
+    retries any 413 or 503 that has a `Retry-After`, which would repeat a write."""
 
+    RETRY_AFTER_STATUS_CODES = frozenset(WRITE_RETRY_STATUSES)
     started = None
 
     def new(self, **kwargs):
