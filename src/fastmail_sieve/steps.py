@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 from fastmail_sieve.fastmail.blocks import (
@@ -79,7 +80,8 @@ def _errors(error):
 
 class Session:
     """One run's view of Fastmail: the remote script, your assembled script, and
-    the steps that read or write them."""
+    the steps that read or write them. Your files are read once, so what is pushed
+    is what was checked and shown, even if a file is edited at the prompt."""
 
     def __init__(self, project, live=False):
         self.project = project
@@ -88,6 +90,14 @@ class Session:
         self.remote = None
         self.assembled = None
         self._sources = None
+
+    @cached_property
+    def _local_files(self):
+        return self.project.read_files()
+
+    @cached_property
+    def _local_fragments(self):
+        return self.project.read_fragments()
 
     def format_rules(self):
         names = self.project.rules_files
@@ -100,14 +110,14 @@ class Session:
         return Result(detail="already formatted")
 
     def lint_fragments(self):
-        files = self.project.read_files()
+        files = self._local_files
         errors = [
             *format_errors(files),
             *(e for n, t in files.items() for e in subdomain_errors(n, t)),
         ]
         syntax = [e for n, t in files.items() if (e := check_file(n, t))]
         if not syntax:
-            syntax = _errors(check_fragments(*self.project.read_fragments()))
+            syntax = _errors(check_fragments(*self._local_fragments))
         return Result(errors=[*errors, *syntax])
 
     def credentials(self, session_required=True):
@@ -128,16 +138,12 @@ class Session:
         if self.live:
             self.assembled = self.remote
         else:
-            self.assembled = assemble(self.remote, *self.project.read_fragments())
+            self.assembled = assemble(self.remote, *self._local_fragments)
         return Result()
 
     def fragment_texts(self):
         """The three fragments being judged: your files, or the live blocks."""
-        return (
-            live_fragments(self.assembled)
-            if self.live
-            else self.project.read_fragments()
-        )
+        return live_fragments(self.assembled) if self.live else self._local_fragments
 
     def rules_files(self):
         """name -> text of the rules being judged."""
@@ -145,7 +151,7 @@ class Session:
             return dict(
                 zip(self.project.fragment_files, self.fragment_texts(), strict=True)
             )
-        return self.project.read_files()
+        return self._local_files
 
     def folder_sources(self):
         """name -> text to look for folder and calendar references in."""
@@ -193,7 +199,7 @@ class Session:
 
     def push(self):
         script = require(self.script, "The remote script")
-        updated = script.with_fragments(*self.project.read_fragments())
+        updated = script.with_fragments(*self._local_fragments)
         if updated.same_blocks(script):
             return Result(detail="no change; nothing to push")
         if not get_script(self.credentials()).same_blocks(script):
@@ -202,7 +208,7 @@ class Session:
         return Result(detail="pushed the managed blocks")
 
     def verify(self):
-        if not get_script(self.credentials()).matches(self.project.read_fragments()):
+        if not get_script(self.credentials()).matches(self._local_fragments):
             return Result(
                 errors=["Fastmail's managed blocks differ from the local fragments"]
             )

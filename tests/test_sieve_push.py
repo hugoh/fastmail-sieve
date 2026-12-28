@@ -396,6 +396,24 @@ class SessionTest(unittest.TestCase):
             (self.script.require, "### blocked", "### rules"),
         )
 
+    def test_a_file_edited_after_the_checks_is_not_pushed(self):
+        project = project_with("new;\n")
+        session = self.fetched(project)
+        session.assemble()
+        project.read_fragments.return_value = ("edited at the prompt;\n", "", "")
+        session.push()
+        [_, sent], _ = self.set_blocks.call_args
+        self.assertEqual(sent.fragments, ("new;\n", "", ""))
+        self.fresh = [sent]
+        self.assertEqual(session.verify().errors, [])
+
+    def test_every_step_judges_the_files_as_they_were_first_read(self):
+        project = project_with("new;\n")
+        session = Session(project)
+        before = session.rules_files()
+        project.read_files.return_value = {"rules/top.sieve": "edited;\n"}
+        self.assertEqual(session.rules_files(), before)
+
     def test_push_stops_when_fastmail_changed_since_the_diff(self):
         session = self.fetched()
         self.fresh = [remote_script(start="an edit made in Fastmail's editor\n")]
