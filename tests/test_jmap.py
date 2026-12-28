@@ -38,6 +38,17 @@ class InvokeTest(FastmailCase):
             invoke(CREDS, ["urn:core"], "Thing/get", {})
 
 
+class UnsendableCredentialsTest(unittest.TestCase):
+    def test_a_malformed_token_or_cookie_is_refused_without_showing_it(self):
+        for bad in (" SECRET", "SECRET\nx", "SECRET\r\nX: y", "SECRET\n", "SECRET…"):
+            for field in ("token", "cookie"):
+                with self.subTest(field=field, bad=bad):
+                    with self.assertRaises(RuntimeError) as raised:
+                        jmap(SESSION_URL, {**CREDS, field: bad})
+                    self.assertIn(f"The Fastmail {field}", str(raised.exception))
+                    self.assertNotIn("SECRET", str(raised.exception))
+
+
 API = "https://api.fastmail.com/x"
 READ = {"methodCalls": [["Thing/get", {}, "0"]]}
 WRITE = {"methodCalls": [["SieveBlocks/set", {}, "0"]]}

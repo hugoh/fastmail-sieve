@@ -166,6 +166,19 @@ class GatherTest(unittest.TestCase):
         )
         self.assertIsNone(found["api"])
 
+    def test_surrounding_whitespace_is_dropped_from_every_value(self):
+        env = {
+            "FASTMAIL_SIEVE_TOKEN": " fma1-env\n",
+            "FASTMAIL_SIEVE_COOKIE": " __Http-s_e=1\n",
+            "FASTMAIL_API_TOKEN": "api-1\n",
+        }
+        ((_, found),) = gather(environ=env, keychain=keychain(None))
+        self.assertEqual(
+            (found["session"]["token"], found["session"]["cookie"]),
+            ("fma1-env", "__Http-s_e=1"),
+        )
+        self.assertEqual(found["api"]["token"], "api-1")
+
     def test_an_api_token_is_its_own_tier(self):
         [(source, found)] = gather(
             environ={"FASTMAIL_API_TOKEN": "api-1"}, keychain=keychain(None)

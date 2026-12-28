@@ -85,13 +85,19 @@ def store_keychain(username, token, cookie):
         ) from error
 
 
+def _trimmed(value):
+    return value.strip() if isinstance(value, str) else value
+
+
 def _session(token, cookie, username=None):
+    token, cookie = _trimmed(token), _trimmed(cookie)
     if not (token and cookie):
         return None
     return {"token": token, "cookie": cookie, "username": username}
 
 
 def _api(token):
+    token = _trimmed(token)
     return {"token": token, "cookie": None, "username": None} if token else None
 
 

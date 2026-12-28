@@ -108,6 +108,15 @@ class AuthCommandTest(unittest.TestCase):
         store.assert_called_once_with("me@example.com", TOKEN, COOKIE)
         self.assertNotIn(TOKEN, output)
 
+    def test_a_cookie_from_the_environment_is_cleaned_like_a_typed_one(self):
+        env = {
+            "FASTMAIL_SIEVE_TOKEN": TOKEN,
+            "FASTMAIL_SIEVE_COOKIE": f" Cookie: {COOKIE}\n",
+        }
+        code, _, _, store = self.run_auth(env=env)
+        self.assertEqual(code, 0)
+        store.assert_called_once_with("me@example.com", TOKEN, COOKIE)
+
     def test_a_token_that_is_not_a_session_token_is_refused_before_any_request(self):
         code, output, validate, store = self.run_auth(prompts=["nope", COOKIE])
         self.assertEqual(code, 1)

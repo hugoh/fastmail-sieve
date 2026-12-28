@@ -79,7 +79,7 @@ def _collect(args):
     token = validate_token(
         os.environ.get(ENV_TOKEN) or getpass.getpass("Fastmail token (fma1-…): ")
     )
-    cookie = os.environ.get(ENV_COOKIE)
+    cookie = clean_cookie(os.environ.get(ENV_COOKIE) or "")
     if cookie:
         return token, cookie
     return token, clean_cookie(getpass.getpass("Fastmail cookie (__Http-s_…=…): "))
