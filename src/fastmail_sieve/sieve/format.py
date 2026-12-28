@@ -1,13 +1,12 @@
 import re
 from pathlib import Path
 
+from fastmail_sieve.sieve.scan import CODE, COMMENT, STRING, TEXT, classify
 from fastmail_sieve.sieve.subdomains import expand_subdomains
 
 INDENT = "  "
 OPENERS = "{(["
 CLOSERS = "})]"
-INLINE_COMMENT = re.compile(r"/\*.*?\*/")
-TEXT_BLOCK_START = re.compile(r"\btext:\s*$")
 MAILBOX_NAME = re.compile(r'(:mailboxid\s+"[^"]*"\s+")([^"]*)(")')
 FOLDER_SEPARATOR = "."
 INBOX = "INBOX"
@@ -37,67 +36,22 @@ def _normalize_folder_names(line):
     return MAILBOX_NAME.sub(lambda m: m[1] + sieve_folder_name(m[2]) + m[3], line)
 
 
-def _code(line):
-    """The line with string contents blanked and any # comment removed."""
-    out = []
-    in_string = False
-    escaped = False
-    for char in line:
-        if in_string:
-            if escaped:
-                escaped = False
-                out.append(" ")
-            elif char == "\\":
-                escaped = True
-                out.append(" ")
-            elif char == '"':
-                in_string = False
-                out.append(char)
-            else:
-                out.append(" ")
-        elif char == '"':
-            in_string = True
-            out.append(char)
-        elif char == "#":
-            break
-        else:
-            out.append(char)
-    return INLINE_COMMENT.sub(lambda m: " " * len(m[0]), "".join(out))
+def _code(line, kinds):
+    """The line with comments blanked and strings turned into quotes, so that only
+    the brackets of code are left."""
+    blanks = {STRING: '"', COMMENT: " ", TEXT: " "}
+    return "".join(
+        blanks.get(kind, char) for char, kind in zip(line, kinds, strict=True)
+    )
 
 
-def _lowercase_code(line):
+def _lowercase_code(line, kinds):
     """The line with everything lowercased except strings and comments: Sieve
     ignores the case of keywords and tags, but Fastmail's validator does not."""
-    out = []
-    in_string = False
-    escaped = False
-    index = 0
-    while index < len(line):
-        char = line[index]
-        if in_string:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-            out.append(char)
-        elif char == '"':
-            in_string = True
-            out.append(char)
-        elif char == "#":
-            out.append(line[index:])
-            break
-        elif line.startswith("/*", index):
-            end = line.find("*/", index + 2)
-            end = len(line) if end == -1 else end + 2
-            out.append(line[index:end])
-            index = end
-            continue
-        else:
-            out.append(char.lower())
-        index += 1
-    return "".join(out)
+    return "".join(
+        char.lower() if kind == CODE else char
+        for char, kind in zip(line, kinds, strict=True)
+    )
 
 
 def _leading_closers(code):
@@ -111,35 +65,31 @@ def _leading_closers(code):
 
 
 def format_sieve(text):
+    """Indent and lowercase the code. A line that starts inside a string, a comment
+    or a `text:` block keeps its indentation, which can be part of a value."""
     text = expand_subdomains(text)
+    kinds = classify(text)
     lines = []
     depth = 0
-    in_text_block = False
-    in_block_comment = False
+    start = 0
     for line in text.split("\n"):
-        if in_text_block:
-            lines.append(line)
-            in_text_block = line.strip() != "."
-            continue
-        if in_block_comment:
-            lines.append(line)
-            in_block_comment = "*/" not in line
-            continue
-        stripped = _lowercase_code(_normalize_folder_names(line.strip()))
-        if not stripped:
-            lines.append("")
-            continue
-        if stripped.startswith("/*") and "*/" not in stripped:
-            lines.append(f"{INDENT * depth}{stripped}")
-            in_block_comment = True
-            continue
-        code = _code(stripped)
-        level = max(0, depth - _leading_closers(code))
-        lines.append(f"{INDENT * level}{stripped}")
+        end = start + len(line)
+        line_kinds = kinds[start:end]
+        continued = line_kinds[:1] == [TEXT] or (start > 0 and kinds[start - 1] != CODE)
+        continues = end < len(text) and kinds[end] != CODE
+        start = end + 1
+        code = _code(line, line_kinds)
+        shown = _lowercase_code(line, line_kinds)
+        if not continues:
+            shown = shown.rstrip()
+        if not continued:
+            shown = _normalize_folder_names(shown.lstrip())
+            level = max(0, depth - _leading_closers(code))
+            shown = f"{INDENT * level}{shown}" if shown else ""
+        lines.append(shown)
         depth = max(
             0, depth + sum(c in OPENERS for c in code) - sum(c in CLOSERS for c in code)
         )
-        in_text_block = bool(TEXT_BLOCK_START.search(code))
     return "\n".join(lines)
 
 

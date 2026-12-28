@@ -222,6 +222,25 @@ class TextBlockTest(unittest.TestCase):
         )
 
 
+class MultilineTest(unittest.TestCase):
+    def test_a_string_that_spans_lines_is_left_untouched(self):
+        text = (
+            'if true {\n  reject "Hello  \n\n   Write To Bob@Example.COM {  \n'
+            '  Thanks";\n  stop;\n}\n'
+        )
+        self.assertEqual(format_sieve(text), text)
+
+    def test_code_after_the_end_of_such_a_string_is_still_formatted(self):
+        self.assertEqual(
+            format_sieve('IF header :is "X" "A\n  B" { STOP; }  \nKEEP;\n'),
+            'if header :is "X" "A\n  B" { stop; }\nkeep;\n',
+        )
+
+    def test_a_comment_that_starts_mid_line_is_left_untouched(self):
+        text = "if true { /* Start {\n    End */\n  keep;\n}\nstop;\n"
+        self.assertEqual(format_sieve(text), text)
+
+
 class WhitespaceTest(unittest.TestCase):
     def test_trailing_whitespace_and_blank_line_padding_are_removed(self):
         self.assertEqual(format_sieve("stop;   \n   \nkeep;\n"), "stop;\n\nkeep;\n")
