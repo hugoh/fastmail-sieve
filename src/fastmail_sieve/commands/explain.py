@@ -17,7 +17,7 @@ from fastmail_sieve.sieve.report import (
 from fastmail_sieve.sieve.script import live_fragments
 from fastmail_sieve.sieve.variables import load_report, load_variable_docs
 from fastmail_sieve.sieve.variables import render as render_variables
-from fastmail_sieve.ui.tables import echo, make_console
+from fastmail_sieve.ui.tables import echo, echo_rendered, make_console
 
 TOPICS = ("rules", "script", "variables")
 
@@ -52,7 +52,7 @@ def run(args, project):
         report = load_report(
             project, script, live_fragments(script) if args.live else None
         )
-        echo(render_variables(report, table_console))
+        echo_rendered(render_variables(report, table_console))
         for warning in report.warnings:
             echo(f"warning: {warning}", err=True)
         for error in report.errors:
@@ -67,5 +67,5 @@ def run(args, project):
             build_rules(fragments, script, load_variable_docs(project)),
             False,
         )
-    echo(render(rules, table_console, disabled_ui_rules(script), sequence))
+    echo_rendered(render(rules, table_console, disabled_ui_rules(script), sequence))
     return 0

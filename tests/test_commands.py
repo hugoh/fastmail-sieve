@@ -137,6 +137,19 @@ class DiffCommandTest(Project):
 REMOTE_BLOCKS = skeleton("t;\n", "m;\n", "b;\n")
 
 
+class ExplainColorTest(Project):
+    middle = FILE_A_RULE
+
+    def test_colour_codes_are_never_shown_as_text(self):
+        for topic in ("rules", "script", "variables"):
+            with self.subTest(topic=topic):
+                _, out, _ = run(
+                    "explain", topic, "--from-file", "remote.sieve", "--color", "always"
+                )
+                self.assertIn("\x1b[1m", out)
+                self.assertNotRegex(out, r"(?<!\x1b)\[[0-9;]+m")
+
+
 class PullCommandTest(Project):
     def pull(self, *argv, answer="y"):
         with (

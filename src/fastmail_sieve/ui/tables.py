@@ -23,6 +23,8 @@ def strip_variation_selectors(text):
 # terminal (C0 and C1 controls, DEL), except the newline and tab that layout needs.
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
+STYLE_CODES = re.compile(r"(\x1b\[[0-9;]*m)")
+
 
 def safe_text(text):
     """Text from Fastmail, made safe to print: no control characters, no
@@ -76,11 +78,20 @@ def render_table(table, console):
 def styled(console, text, style):
     """`text` in this style, as the console would show it: unchanged when it has
     no colour."""
+    text = safe_text(text)
     if console.color_system is None:
         return text
     with console.capture() as captured:
         console.print(Text(text, style=style), end="")
     return captured.get()
+
+
+def echo_rendered(text):
+    """Print what `render_table` and `styled` made: their colour codes stay, and
+    any other control character is removed."""
+    parts = STYLE_CODES.split(text)
+    parts[0::2] = [safe_text(part) for part in parts[0::2]]
+    sys.stdout.write("".join(parts) + "\n")
 
 
 def echo(text="", *, err=False, end="\n", style=None):

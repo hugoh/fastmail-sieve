@@ -10,6 +10,7 @@ from rich.text import Text
 from fastmail_sieve.ui.tables import (
     cell,
     echo,
+    echo_rendered,
     make_console,
     render_table,
     safe_text,
@@ -140,6 +141,19 @@ class EchoTest(unittest.TestCase):
 
     def test_a_style_is_not_visible_when_output_is_not_a_terminal(self):
         self.assertEqual(self.run_echo("ok", style="green"), ("ok\n", ""))
+
+    def test_rendered_text_keeps_its_colours_but_nothing_else(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            echo_rendered("\x1b[1;36mIF\x1b[0m \x1b[2J\x1b]0;owned\x07\r")
+        self.assertEqual(out.getvalue(), "\x1b[1;36mIF\x1b[0m [2J]0;owned\n")
+
+    def test_styling_removes_control_characters_from_the_text(self):
+        for color in ("always", "never"):
+            with self.subTest(color=color):
+                self.assertNotIn(
+                    "\x1b[31m", styled(make_console(color), "a\x1b[31mb", "bold")
+                )
 
     def test_no_arguments_prints_an_empty_line(self):
         self.assertEqual(self.run_echo(), ("\n", ""))
