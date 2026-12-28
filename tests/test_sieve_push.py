@@ -88,6 +88,11 @@ def project_with(top="", middle="", bottom=""):
     return mock.Mock(
         fragment_files=Config().fragment_files,
         read_fragments=mock.Mock(return_value=(top, middle, bottom)),
+        read_files=mock.Mock(
+            return_value=dict(
+                zip(Config().fragment_files, (top, middle, bottom), strict=True)
+            )
+        ),
         path=Path,
     )
 

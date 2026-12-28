@@ -12,7 +12,12 @@ from sievelib.parser import Parser
 
 from fastmail_sieve.sieve import lint as check_sieve
 from fastmail_sieve.sieve import wording as ex
-from fastmail_sieve.sieve.script import mentions_end, mentions_marker, mentions_start
+from fastmail_sieve.sieve.script import (
+    BLOCK_NAMES,
+    mentions_end,
+    mentions_marker,
+    mentions_start,
+)
 from fastmail_sieve.sieve.variable_docs import folder_label
 from fastmail_sieve.ui.tables import cell, make_console, render_table, styled
 
@@ -301,11 +306,21 @@ def _heading(command):
     )
 
 
+def _source(name):
+    """`middle` for rules/middle.sieve, `middle/10-home` for rules/middle/10-home.sieve."""
+    path = Path(name)
+    return path.stem if path.stem in BLOCK_NAMES else f"{path.parent.name}/{path.stem}"
+
+
+def _runs_after_ui(source):
+    return source.split("/")[0] == AFTER_UI
+
+
 def _fragment_rules(name, text, docs):
     parser = Parser()
     if not parser.parse(check_sieve.FASTMAIL_REQUIRE + text):
         raise ValueError(f"{name}: {parser.error}")
-    source = Path(name).stem
+    source = _source(name)
     rules = []
     for command in parser.result:
         if command.name != "require":
@@ -415,7 +430,7 @@ def _warn_overlaps(rules):
             if found is None:
                 continue
             reason, subject = found
-            first = custom.source != AFTER_UI
+            first = not _runs_after_ui(custom.source)
             _note_overlap(custom, ui, reason, first)
             there = f"rule {ui.number} ({ui.title})"
             here = f"rule {custom.number} ({custom.title})"
@@ -451,11 +466,8 @@ def build_rules(fragments, scratch_text, docs=None):
     for name, text in fragments.items():
         if text.strip():
             rules = _fragment_rules(name, text, docs)
-            (after if Path(name).stem == AFTER_UI else before).extend(rules)
+            (after if _runs_after_ui(_source(name)) else before).extend(rules)
     return _finish([*before, *_ui_rules(scratch_text, docs), *after])
-
-
-BLOCK_SOURCES = ("top", "middle", "bottom")
 
 
 def build_full_rules(text, docs=None):
@@ -477,7 +489,7 @@ def build_full_rules(text, docs=None):
         if title is not None:
             rules.extend(_ui_rule(command, title, docs))
         elif inside:
-            source = BLOCK_SOURCES[min(block, len(BLOCK_SOURCES)) - 1]
+            source = BLOCK_NAMES[min(block, len(BLOCK_NAMES)) - 1]
             rules.extend(_Builder(source, own, docs).run(command))
         else:
             rules.extend(_Builder("fastmail", own or last_heading, docs).run(command))
@@ -641,7 +653,7 @@ SECTIONS = {
 def _section_of(rule):
     if rule.source == "ui":
         return "ui"
-    return "after" if rule.source == AFTER_UI else "mine"
+    return "after" if _runs_after_ui(rule.source) else "mine"
 
 
 def _sections(rules):

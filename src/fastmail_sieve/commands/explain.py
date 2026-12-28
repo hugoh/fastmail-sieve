@@ -61,8 +61,11 @@ def run(args, project):
     if args.topic == "script":
         rules, sequence = build_full_rules(script, load_variable_docs(project)), True
     else:
-        texts = live_fragments(script) if args.live else project.read_fragments()
-        fragments = dict(zip(project.fragment_files, texts, strict=True))
+        fragments = (
+            dict(zip(project.fragment_files, live_fragments(script), strict=True))
+            if args.live
+            else project.read_files()
+        )
         rules, sequence = (
             build_rules(fragments, script, load_variable_docs(project)),
             False,

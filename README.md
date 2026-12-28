@@ -7,7 +7,8 @@ it uses an undocumented Fastmail API that can change without notice (see
 
 - **Edit rules as files** in three fragments (`rules/top.sieve`,
   `rules/middle.sieve`, `rules/bottom.sieve`), review them in git, and push
-  them to Fastmail.
+  them to Fastmail. A long fragment can be
+  [split into several files](https://fastmail-sieve.larve.net/writing-rules/#splitting-a-long-file).
 - **`lint`** is the one check: format, syntax (including Fastmail's own Sieve
   extensions such as `jmapquery` and `mailboxid`), variables, and that every
   folder id in your rules still exists with the right name. It ends with
