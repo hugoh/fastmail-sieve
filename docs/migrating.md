@@ -10,7 +10,8 @@
 4. Disable or delete the UI rule in Fastmail. Until you do, `explain` and
    `lint` flag the overlap.
 
-A search that isn't a plain `from` address becomes a `jmapquery` rule that
+A search that isn't a plain `from` address or domain (a name such as
+`from:"John Smith"`, for example) becomes a `jmapquery` rule that
 reuses the UI rule's exact search, so it matches what the UI rule matches. This
 is the only way to express a contact-card rule. Short searches are one quoted
 line; long ones use a multi-line `text:` block, whose closing `.` must start at

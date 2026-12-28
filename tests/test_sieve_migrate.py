@@ -99,6 +99,15 @@ class TranslateTest(unittest.TestCase):
             result = one("t", from_query(value), folder_body("L0_home"))
             self.assertIn('if address :domain "from" "b.c" {', result.snippet)
 
+    def test_a_name_or_a_fragment_keeps_the_original_search(self):
+        for value in ("John Smith", "smith", "smith@", "*.b.c"):
+            for values in ((value,), ("a@b.c", value)):
+                with self.subTest(values=values):
+                    result = one("t", from_query(*values), folder_body("L0_home"))
+                    self.assertEqual(result.errors, [])
+                    self.assertIn("jmapquery", result.snippet)
+                    self.assertNotIn("address", result.snippet)
+
     def test_several_addresses_become_a_list(self):
         result = one("t", from_query("a@b.c", "d@e.f"), folder_body("L0_home"))
         self.assertIn(

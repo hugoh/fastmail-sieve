@@ -11,6 +11,7 @@ from fastmail_sieve.sieve.variable_docs import folder_label
 
 CARRIED_FLAGS = ("skipinbox", "flagged", "read", "stop")
 FILING_SOURCE = re.compile(r"^\$\{([^}]+)\}$")
+ADDRESS_OR_DOMAIN = re.compile(r"(?:[^\s@]*@)?[\w-]+(?:\.[\w-]+)+")
 INDENT = "  "
 
 
@@ -74,15 +75,21 @@ def _is_stop_guard(test):
 
 
 def _from_values(parsed):
-    if set(parsed) == {"from"} and isinstance(parsed["from"], str):
-        return [parsed["from"]]
+    """The addresses and domains of a plain `from` search. A name such as
+    `John Smith` is neither, and only the search itself can match it."""
+    conditions = [parsed]
     if (
         set(parsed) == {"conditions", "operator"}
         and str(parsed["operator"]).upper() == "OR"
     ):
         conditions = parsed["conditions"]
-        if all(set(c) == {"from"} and isinstance(c["from"], str) for c in conditions):
-            return [c["from"] for c in conditions]
+    if all(
+        set(c) == {"from"}
+        and isinstance(c["from"], str)
+        and ADDRESS_OR_DOMAIN.fullmatch(c["from"])
+        for c in conditions
+    ):
+        return [c["from"] for c in conditions]
     raise Unsupported(f"search {json.dumps(parsed)} is not a plain from search")
 
 
