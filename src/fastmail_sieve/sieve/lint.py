@@ -184,6 +184,14 @@ def check_syntax(text):
     return None if parser.parse(text) else parser.error
 
 
+def parse(text, name=None):
+    """The commands of a script; a syntax error is a ValueError, naming the file."""
+    parser = Parser()
+    if not parser.parse(text):
+        raise ValueError(f"{name}: {parser.error}" if name else parser.error)
+    return parser.result
+
+
 FASTMAIL_REQUIRE = (
     'require ["fileinto", "reject", "vacation", "envelope", "body", "relational", "regex", '
     '"subaddress", "copy", "mailbox", "mboxmetadata", "servermetadata", "date", "index", '

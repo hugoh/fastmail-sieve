@@ -8,10 +8,9 @@ from rich.console import Group
 from rich.padding import Padding
 from rich.table import Table
 from rich.text import Text
-from sievelib.parser import Parser
 
-from fastmail_sieve.sieve import lint as check_sieve
 from fastmail_sieve.sieve import wording as ex
+from fastmail_sieve.sieve.lint import FASTMAIL_REQUIRE, parse
 from fastmail_sieve.sieve.script import (
     BLOCK_NAMES,
     mentions_end,
@@ -317,12 +316,10 @@ def _runs_after_ui(source):
 
 
 def _fragment_rules(name, text, docs):
-    parser = Parser()
-    if not parser.parse(check_sieve.FASTMAIL_REQUIRE + text):
-        raise ValueError(f"{name}: {parser.error}")
+    parsed = parse(FASTMAIL_REQUIRE + text, name)
     source = _source(name)
     rules = []
-    for command in parser.result:
+    for command in parsed:
         if command.name != "require":
             rules.extend(_Builder(source, _heading(command), docs).run(command))
     return rules
@@ -339,11 +336,9 @@ def _ui_rule(command, title, docs):
 
 
 def _ui_rules(scratch_text, docs):
-    parser = Parser()
-    if not parser.parse(scratch_text):
-        raise ValueError(parser.error)
+    parsed = parse(scratch_text)
     rules = []
-    for command in parser.result:
+    for command in parsed:
         title = ex._ui_rule_title(command)
         if title is not None:
             rules.extend(_ui_rule(command, title, docs))
@@ -351,12 +346,8 @@ def _ui_rules(scratch_text, docs):
 
 
 def disabled_ui_rules(scratch_text):
-    parser = Parser()
-    if not parser.parse(scratch_text):
-        raise ValueError(parser.error)
-    return [
-        title for command in parser.result for title in ex.disabled_ui_titles(command)
-    ]
+    parsed = parse(scratch_text)
+    return [title for command in parsed for title in ex.disabled_ui_titles(command)]
 
 
 def _body_key(rule):
@@ -498,11 +489,9 @@ def build_rules(fragments, scratch_text, docs=None):
 
 
 def build_full_rules(text, docs=None):
-    parser = Parser()
-    if not parser.parse(text):
-        raise ValueError(parser.error)
+    parsed = parse(text)
     rules, block, inside, last_heading = [], 0, False, None
-    for command in parser.result:
+    for command in parsed:
         if command.name == "require":
             continue
         for heading in ex.headings(command):

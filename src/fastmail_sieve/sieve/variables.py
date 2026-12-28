@@ -4,11 +4,10 @@ from dataclasses import dataclass, field
 
 from rich import box
 from rich.table import Table
-from sievelib.parser import Parser
 
-from fastmail_sieve.sieve import lint as check_sieve  # noqa: F401  (registers the Fastmail command extensions)
+from fastmail_sieve.sieve.lint import FASTMAIL_REQUIRE, parse
 from fastmail_sieve.sieve.script import mentions_marker
-from fastmail_sieve.sieve.variable_docs import load_descriptions, lookup  # noqa: F401
+from fastmail_sieve.sieve.variable_docs import load_descriptions, lookup
 from fastmail_sieve.sieve.wording import headings
 from fastmail_sieve.ui.tables import cell, make_console, render_table
 
@@ -99,10 +98,8 @@ def _read_names(command):
 def fragment_variable_names(fragments):
     names = set()
     for text in fragments:
-        parser = Parser()
-        if not parser.parse(check_sieve.FASTMAIL_REQUIRE + text):
-            raise ValueError(parser.error)
-        for top_level in parser.result:
+        parsed = parse(FASTMAIL_REQUIRE + text)
+        for top_level in parsed:
             for command in _walk(top_level):
                 names.update(_assigned_names(command))
                 names.update(_read_names(command))
@@ -122,12 +119,10 @@ def _describe(name, descriptions):
 
 
 def analyze(text, descriptions, scope=None, docs_name=DEFAULT_DOCS_FILE):
-    parser = Parser()
-    if not parser.parse(text):
-        raise ValueError(parser.error)
+    parsed = parse(text)
     variables = {}
     label = START_LABEL
-    for top_level in parser.result:
+    for top_level in parsed:
         found = next(
             (
                 h.removeprefix("## ")

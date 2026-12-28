@@ -2,11 +2,9 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from sievelib.parser import Parser
-
-from fastmail_sieve.sieve import lint as check_sieve
 from fastmail_sieve.sieve import wording as ex
 from fastmail_sieve.sieve.format import format_sieve
+from fastmail_sieve.sieve.lint import FASTMAIL_REQUIRE, check_syntax, parse
 from fastmail_sieve.sieve.variable_docs import folder_label
 
 CARRIED_FLAGS = ("skipinbox", "flagged", "read", "stop")
@@ -231,13 +229,11 @@ def _translate(command, title, folders):
 
 
 def migrate(script_text):
-    parser = Parser()
-    if not parser.parse(script_text):
-        raise ValueError(parser.error)
-    folders = _folders(parser.result)
+    parsed = parse(script_text)
+    folders = _folders(parsed)
     result = Migration()
     texts = []
-    for command in parser.result:
+    for command in parsed:
         result.skipped.extend(ex.disabled_ui_titles(command))
         title = ex._ui_rule_title(command)
         if title is None:
@@ -248,7 +244,7 @@ def migrate(script_text):
             result.errors.append(f"{title}: {error}")
     snippet = "\n".join(texts)
     if snippet and not result.errors:
-        problem = check_sieve.check_syntax(check_sieve.FASTMAIL_REQUIRE + snippet)
+        problem = check_syntax(FASTMAIL_REQUIRE + snippet)
         if problem:
             result.errors.append(f"generated Sieve failed the linter: {problem}")
     if not result.errors:
