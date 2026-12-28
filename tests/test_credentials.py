@@ -355,18 +355,14 @@ class LazySourcesTest(unittest.TestCase):
         list(sources)
         read.assert_called_once()
 
-    def test_folders_prefer_an_api_token_so_a_later_source_may_be_needed(self):
-        run = command_result({"api_token": "api-cmd"})
-        sources = LazySources(
-            environ={**SESSION_ENV, "FASTMAIL_SIEVE_CREDENTIAL_COMMAND": "helper"},
-            keychain=keychain(None),
-            run=run,
-        )
+    def test_folders_use_the_first_source_and_never_touch_a_later_one(self):
+        run = command_result({"api_token": "api-cmd"}, returncode=1)
+        read = mock.Mock(return_value=KEYCHAIN)
+        sources = LazySources(environ=self.ENV_AND_STALE_HELPER, keychain=read, run=run)
         chosen = pick(sources, session_required=False)
-        self.assertEqual(
-            (chosen["kind"], chosen["source"]), ("api", "credential command")
-        )
-        run.assert_called_once()
+        self.assertEqual((chosen["kind"], chosen["source"]), ("session", "environment"))
+        run.assert_not_called()
+        read.assert_not_called()
 
     def test_a_failing_helper_is_still_an_error_when_it_is_reached(self):
         failing = command_result({}, returncode=3)

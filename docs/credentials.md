@@ -53,7 +53,9 @@ that variable can run code as you: treat it like `PATH`.
 **Optional API token for folder lookups.** A read-only Fastmail API token
 (Settings > Privacy & Security > Connected apps & API tokens, Email scope) in
 `FASTMAIL_API_TOKEN` is used for `folders` and the folder checks in `lint`
-instead of the session pair. It cannot read or write the script.
+instead of the session pair. It cannot read or write the script. The order
+above still applies: an API token from the helper command is not looked for when
+the environment already has the session pair.
 
 There is no command-line option for a token or cookie, because arguments show
 up in `ps` and in shell history. Secrets are never printed: `doctor` and error
@@ -65,7 +67,8 @@ recommended.
 `fastmail-sieve auth status` shows, without contacting Fastmail, each source in
 the order it is tried (environment, helper command, keychain), what it provides
 and whether it is complete, and which credentials each kind of command would
-use: the script needs the session pair, while `folders` prefers an API token.
+use: the script needs the session pair, while `folders` takes the first source
+that has either and prefers its API token.
 It never prints a value, and it reports a failing helper command or a missing
 keychain as a state instead of stopping.
 

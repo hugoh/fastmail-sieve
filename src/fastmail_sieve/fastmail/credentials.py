@@ -220,22 +220,16 @@ def _missing(session_required, have_api_token):
 
 
 def pick(gathered, session_required=True):
-    """The credentials to use. The script needs the session pair; a folder lookup
-    prefers a scoped API token when there is one."""
-    seen = []
+    """The credentials to use, from the first source that has suitable ones. The
+    script needs the session pair; a folder lookup takes either, and prefers the
+    scoped API token of a source that has both."""
+    have_api_token = False
     for source, found in gathered:
-        seen.append((source, found))
-        if session_required and found["session"]:
-            return _chosen(source, found["session"], "session")
-        if not session_required and found["api"]:
-            return _chosen(source, found["api"], "api")
-    if not session_required:
-        for source, found in seen:
-            if found["session"]:
-                return _chosen(source, found["session"], "session")
-    raise RuntimeError(
-        _missing(session_required, any(found["api"] for _, found in seen))
-    )
+        kind = "api" if found["api"] and not session_required else "session"
+        if found[kind]:
+            return _chosen(source, found[kind], kind)
+        have_api_token = have_api_token or bool(found["api"])
+    raise RuntimeError(_missing(session_required, have_api_token))
 
 
 def load_credentials(

@@ -15,24 +15,25 @@ COOKIE = "__Http-s_SECRETCOOKIE=1"
 API_TOKEN = "SECRETAPITOKEN"
 BOXES = [{"id": "P1", "name": "home", "parentId": None, "role": None}]
 SESSION = BASE_SESSION
-BOTH = [
+SESSION_ONLY = [
     (
         "keychain",
         {
             "session": {"token": SESSION_TOKEN, "cookie": COOKIE, "username": None},
             "api": None,
         },
-    ),
+    )
+]
+API_ONLY = [
     (
         "environment",
         {
             "session": None,
             "api": {"token": API_TOKEN, "cookie": None, "username": None},
         },
-    ),
+    )
 ]
-SESSION_ONLY = BOTH[:1]
-API_ONLY = BOTH[1:]
+BOTH = [*API_ONLY, *SESSION_ONLY]
 
 
 class Project(unittest.TestCase):
