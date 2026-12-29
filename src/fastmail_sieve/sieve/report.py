@@ -10,6 +10,7 @@ from rich.table import Table
 from rich.text import Text
 
 from fastmail_sieve.sieve import wording as ex
+from fastmail_sieve.sieve.includes import FILE_COMMAND, Position, mark_files
 from fastmail_sieve.sieve.lint import FASTMAIL_REQUIRE, parse
 from fastmail_sieve.sieve.script import (
     BLOCK_NAMES,
@@ -213,8 +214,8 @@ def _dedupe(actions):
 
 
 class _Builder:
-    def __init__(self, source, heading, docs, fixed_title=None):
-        self.source, self.docs, self.fixed_title = source, docs, fixed_title
+    def __init__(self, position, heading, docs, fixed_title=None):
+        self.position, self.docs, self.fixed_title = position, docs, fixed_title
         self.heading = re.sub(r"\s*\(.*\)$", "", heading) if heading else None
         self.rules = []
 
@@ -236,6 +237,10 @@ class _Builder:
 
     def process(self, commands, conds, tests, actions, depth):
         for command in commands:
+            if command.name == FILE_COMMAND:
+                self.flush(conds, tests, actions, depth)
+                self.position.move(command)
+                continue
             if command.name not in CONDITIONALS:
                 actions.append(command)
                 continue
@@ -260,7 +265,7 @@ class _Builder:
         items = _dedupe([_action_item(c, self.docs, commands_stop) for c in commands])
         senders = [s for t in tests if t is not None for s in ex._custom_senders(t)]
         rule = Rule(
-            self.source,
+            self.position.source,
             "",
             _combine(conds, self.docs),
             items,
@@ -287,7 +292,7 @@ class _Builder:
             return self.heading
         if target:
             return f"→ {target}"
-        return summary or f"{self.source} rule"
+        return summary or f"{self.position.source} rule"
 
 
 ACTION_SUMMARIES = (("pin", "Pinning"), ("trash", "Trash"), ("junk", "Junk"))
@@ -306,9 +311,8 @@ def _heading(command):
 
 
 def _source(name):
-    """`middle` for rules/middle.sieve, `middle/10-home` for rules/middle/10-home.sieve."""
-    path = Path(name)
-    return path.stem if path.stem in BLOCK_NAMES else f"{path.parent.name}/{path.stem}"
+    """`middle` for rules/middle.sieve."""
+    return Path(name).stem
 
 
 def _runs_after_ui(source):
@@ -316,18 +320,18 @@ def _runs_after_ui(source):
 
 
 def _fragment_rules(name, text, docs):
-    parsed = parse(FASTMAIL_REQUIRE + text, name)
-    source = _source(name)
+    parsed = parse(FASTMAIL_REQUIRE + mark_files(text), name)
+    position = Position(_source(name))
     rules = []
     for command in parsed:
         if command.name != "require":
-            rules.extend(_Builder(source, _heading(command), docs).run(command))
+            rules.extend(_Builder(position, _heading(command), docs).run(command))
     return rules
 
 
 def _ui_rule(command, title, docs):
     queries = ex._search_queries(command)
-    rules = _Builder("ui", None, docs, fixed_title=title).run(command)
+    rules = _Builder(Position("ui"), None, docs, fixed_title=title).run(command)
     for rule in rules:
         rule.ui_senders = ex._ui_senders(queries)
         rule.search, rule.search_text = _search_forms([command.arguments["test"]])
@@ -489,13 +493,15 @@ def build_rules(fragments, scratch_text, docs=None):
 
 
 def build_full_rules(text, docs=None):
-    parsed = parse(text)
+    parsed = parse(mark_files(text))
     rules, block, inside, last_heading = [], 0, False, None
+    position = Position(BLOCK_NAMES[0])
     for command in parsed:
         if command.name == "require":
             continue
         for heading in ex.headings(command):
             if mentions_start(heading):
+                position = Position(BLOCK_NAMES[min(block, len(BLOCK_NAMES) - 1)])
                 block, inside = block + 1, True
             elif mentions_end(heading):
                 inside = False
@@ -505,10 +511,10 @@ def build_full_rules(text, docs=None):
         if title is not None:
             rules.extend(_ui_rule(command, title, docs))
         elif inside:
-            source = BLOCK_NAMES[min(block, len(BLOCK_NAMES)) - 1]
-            rules.extend(_Builder(source, own, docs).run(command))
+            rules.extend(_Builder(position, own, docs).run(command))
         else:
-            rules.extend(_Builder("fastmail", own or last_heading, docs).run(command))
+            outside = Position("fastmail")
+            rules.extend(_Builder(outside, own or last_heading, docs).run(command))
     return _finish(rules)
 
 

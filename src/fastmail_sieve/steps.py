@@ -109,7 +109,7 @@ class Session:
             return Result(detail="reformatted " + ", ".join(shown))
         return Result(detail="already formatted")
 
-    def lint_fragments(self):
+    def lint_fragments(self, strict=False):
         files = self._local_files
         errors = [
             *format_errors(files),
@@ -118,7 +118,14 @@ class Session:
         syntax = [e for n, t in files.items() if (e := check_file(n, t))]
         if not syntax:
             syntax = _errors(check_fragments(*self._local_fragments))
-        return Result(errors=[*errors, *syntax])
+        errors += syntax
+        unused = [
+            f"{name} is never included, so its rules do not run"
+            for name in self.project.unused_files
+        ]
+        if errors or strict:
+            return Result(errors=[*errors, *unused])
+        return Result(warnings=unused)
 
     def credentials(self, session_required=True):
         if self._sources is None:
@@ -145,13 +152,15 @@ class Session:
         """The three fragments being judged: your files, or the live blocks."""
         return live_fragments(self.assembled) if self.live else self._local_fragments
 
+    def named_fragments(self):
+        """name -> text of the three fragments being judged."""
+        return dict(
+            zip(self.project.fragment_files, self.fragment_texts(), strict=True)
+        )
+
     def rules_files(self):
-        """name -> text of the rules being judged."""
-        if self.live:
-            return dict(
-                zip(self.project.fragment_files, self.fragment_texts(), strict=True)
-            )
-        return self._local_files
+        """name -> text of the files being judged, before any include is inlined."""
+        return self.named_fragments() if self.live else self._local_files
 
     def folder_sources(self):
         """name -> text to look for folder and calendar references in."""
@@ -187,7 +196,7 @@ class Session:
 
     def warnings(self, strict=False):
         rules = build_rules(
-            self.rules_files(), self.assembled, load_variable_docs(self.project)
+            self.named_fragments(), self.assembled, load_variable_docs(self.project)
         )
         found = collect_warnings(
             rules, disabled_ui_rules(self.assembled), self._variable_report().warnings
@@ -272,7 +281,10 @@ def lint_steps(
     steps = [Step("Format your rules", session.format_rules)] if fix else []
     if not live:
         steps.append(
-            Step("Valid format and syntax in your rules", session.lint_fragments)
+            Step(
+                "Valid format and syntax in your rules",
+                lambda: session.lint_fragments(strict),
+            )
         )
     if offline and not from_file:
         return steps

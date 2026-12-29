@@ -93,6 +93,7 @@ def project_with(top="", middle="", bottom=""):
                 zip(Config().fragment_files, (top, middle, bottom), strict=True)
             )
         ),
+        unused_files=[],
         path=Path,
     )
 

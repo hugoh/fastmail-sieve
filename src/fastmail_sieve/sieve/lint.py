@@ -1,6 +1,7 @@
 from sievelib import commands
 from sievelib.parser import Parser
 
+from fastmail_sieve.sieve.includes import without_includes
 from fastmail_sieve.sieve.script import BLOCK_COUNT as MANAGED_BLOCKS
 from fastmail_sieve.sieve.script import ENDS, MARKER_PAIRS, STARTS, contains_marker
 
@@ -160,6 +161,12 @@ class LogCommand(commands.ActionCommand):
     args_definition = [{"name": "message", "type": _STRING, "required": True}]
 
 
+class Fastmail_sieve_fileCommand(commands.ActionCommand):
+    """Never in a real script: see `includes.mark_files`."""
+
+    args_definition = [{"name": "name", "type": _STRING, "required": True}]
+
+
 commands.comparator["extra_arg"]["values"].append('"i;ascii-numeric"')
 
 commands.add_commands(
@@ -175,6 +182,7 @@ commands.add_commands(
         DuplicateCommand,
         SnoozeCommand,
         LogCommand,
+        Fastmail_sieve_fileCommand,
     ]
 )
 
@@ -203,7 +211,7 @@ FASTMAIL_REQUIRE = (
 
 def check_file(name, text):
     """Each rules file must be valid on its own; the error's line is the file's."""
-    error = check_syntax(FASTMAIL_REQUIRE.rstrip("\n") + " " + text)
+    error = check_syntax(FASTMAIL_REQUIRE.rstrip("\n") + " " + without_includes(text))
     return f"{name}: {error}" if error else None
 
 

@@ -1,4 +1,4 @@
-from fastmail_sieve.config import FRAGMENT_NAMES
+from fastmail_sieve.config import ASSEMBLED_FILE, FRAGMENT_NAMES
 
 FRAGMENT_HEADERS = {
     "top": "# Rules that run first, before Fastmail's blocked-sender and spam handling.\n",
@@ -16,7 +16,7 @@ VARIABLES_TEMPLATE = """\
 # when_no = "no earlier rule has handled the message"
 # set_yes = "stop applying further rules"
 """
-IGNORED = "rules.sieve"
+IGNORED = ASSEMBLED_FILE
 
 
 def _gitignore(project):
@@ -43,9 +43,6 @@ def scaffold(project):
     files[project.variables_file] = VARIABLES_TEMPLATE
     created, kept = [], []
     for relative, content in files.items():
-        if relative in project.fragment_files and project.split_names(relative):
-            kept.append(f"{relative.removesuffix('.sieve')}/")
-            continue
         target = project.path(relative)
         if target.exists():
             kept.append(relative)

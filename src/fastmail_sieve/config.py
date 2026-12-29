@@ -4,10 +4,11 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
+from fastmail_sieve.sieve.includes import inline
 from fastmail_sieve.sieve.script import BLOCK_NAMES as FRAGMENT_NAMES
-from fastmail_sieve.sieve.script import join_files
 
 CONFIG_FILE = "fastmail-sieve.toml"
+ASSEMBLED_FILE = "rules.sieve"
 OPTIONS = ("rules-dir", "variables-file")
 
 
@@ -30,26 +31,6 @@ def _trusted(directory):
     return info.st_uid == os.getuid() and not info.st_mode & stat.S_IWOTH
 
 
-def _split_names(root, fragment):
-    """The files of a fragment kept as a directory (`rules/middle/*.sieve` instead
-    of `rules/middle.sieve`), in the order they run; empty if it is not split."""
-    directory = root / fragment.removesuffix(".sieve")
-    if not directory.is_dir():
-        return ()
-    names = sorted(
-        path.name
-        for path in directory.glob("*.sieve")
-        if path.is_file() and not path.name.startswith(".")
-    )
-    if names and directory.is_symlink():
-        raise RuntimeError(f"{fragment.removesuffix('.sieve')} must not be a symlink")
-    if names and (root / fragment).exists():
-        raise RuntimeError(
-            f"both {fragment} and {fragment.removesuffix('.sieve')}/ exist: keep one"
-        )
-    return tuple(f"{fragment.removesuffix('.sieve')}/{name}" for name in names)
-
-
 def find_root(start):
     """The nearest directory, from `start` upwards, that has a config file or a
     rules fragment. `start` is the user's own choice; a parent must be trusted."""
@@ -58,8 +39,7 @@ def find_root(start):
         if directory != start and not _trusted(directory):
             continue
         if (directory / CONFIG_FILE).is_file() or any(
-            (directory / name).is_file() or _split_names(directory, name)
-            for name in fragments
+            (directory / name).is_file() for name in fragments
         ):
             return directory
     return None
@@ -124,8 +104,7 @@ class Project:
 
     @property
     def fragment_files(self):
-        """The three fragments, named relative to the root (as shown to users). One
-        that is split has a directory of files instead: see `split_names`."""
+        """The three fragments, named relative to the root (as shown to users)."""
         return self.config.fragment_files
 
     @property
@@ -140,37 +119,73 @@ class Project:
             raise RuntimeError(f"{name} is a link to outside the project")
         return path
 
-    def split_names(self, fragment):
-        """The files a split fragment is made of, or nothing if it is one file."""
-        return _split_names(self.root, fragment)
+    def include_file(self, name):
+        """The file of `include "name";`: a script next to the fragments."""
+        return f"{self.config.rules_dir}/{name}.sieve"
+
+    def _load(self):
+        """The three blocks with their includes replaced by the files they name, and
+        name -> text of every file that took, in the order they start."""
+        files = {}
+
+        def expand(name):
+            files[name] = self._read(name)
+            try:
+                return inline(files[name], include)
+            except ValueError as error:
+                raise RuntimeError(f"{name}: {error}") from error
+
+        def include(script):
+            name = self.include_file(script)
+            if name.casefold() in {file.casefold() for file in files}:
+                raise ValueError(f"{name} is already included: include a file once")
+            if not self.path(name).is_file():
+                raise ValueError(f"it includes {name}, which does not exist")
+            return expand(name)
+
+        return tuple(expand(name) for name in self.fragment_files), files
 
     @property
     def rules_files(self):
         """Every rules file, in the order they run."""
-        return tuple(
-            name
-            for fragment in self.fragment_files
-            for name in self.split_names(fragment) or (fragment,)
-        )
+        return tuple(self.read_files())
+
+    @property
+    def unused_files(self):
+        """Sieve files among the rules that no fragment includes, so that never run.
+        The directories are where older versions read a split fragment."""
+        used = {self.path(name).resolve() for name in self.rules_files}
+        rules = self.root / self.config.rules_dir
+        return [
+            path.relative_to(self.root).as_posix()
+            for directory in (rules, *(rules / name for name in FRAGMENT_NAMES))
+            for path in sorted(directory.glob("*.sieve"))
+            if path.is_file()
+            and not path.name.startswith(".")
+            and path.resolve() not in used
+            and path != self.root / ASSEMBLED_FILE
+        ]
 
     def read_files(self):
         """name -> text of every rules file, in the order they run."""
-        return {name: self._read(name) for name in self.rules_files}
+        return self._load()[1]
 
     def read_fragments(self):
-        """The text of the three blocks, a split one joined from its files."""
-        return tuple(
-            join_files({Path(name).name: self._read(name) for name in names})
-            if (names := self.split_names(fragment))
-            else self._read(fragment)
-            for fragment in self.fragment_files
-        )
+        """The text of the three blocks, with their includes inlined."""
+        return self._load()[0]
 
     def _read(self, name):
         try:
             return self.path(name).read_text(encoding="utf-8")
         except FileNotFoundError as error:
             missing = Path(error.filename).relative_to(self.root).as_posix()
+            directory = missing.removesuffix(".sieve")
+            if any((self.root / directory).glob("*.sieve")):
+                raise RuntimeError(
+                    f"{missing} not found, and {directory}/ is no longer read: move "
+                    f"its files to {self.config.rules_dir}/ and write an "
+                    f'`include "name";` line for each in {missing}'
+                ) from error
             raise RuntimeError(
                 f"{missing} not found: run from your rules project (or use -C DIR), "
                 "or create one with `fastmail-sieve init`"

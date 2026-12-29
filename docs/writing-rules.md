@@ -16,34 +16,58 @@ symlink to somewhere outside the project is refused.
 
 ## Splitting a long file
 
-When a fragment gets long, keep it as a directory of files instead:
-`rules/middle/*.sieve` in place of `rules/middle.sieve` (the same works for
-`top` and `bottom`). Fastmail has no `include`, so the files are joined into the
-one block, in name order. Number them to make the order clear:
+When a fragment gets long, move parts of it to other files in `rules/` and
+include them with Sieve's own `include` statement
+([RFC 6609](https://www.rfc-editor.org/rfc/rfc6609)). `include "money";` stands
+for `rules/money.sieve`:
 
-```text
-rules/
-  top.sieve
-  middle/
-    10-security.sieve
-    20-money.sieve
-    90-catch-all.sieve
-  bottom.sieve
+```sieve
+# rules/middle.sieve
+include "security";
+include "money";
+
+if not string :is "${stop}" "Y" {
+  include "catch-all";
+}
 ```
 
-- Each file must be valid on its own: an `if`/`elsif` chain cannot continue in
-  the next file. Start each file with its own guard, such as
-  `if not string :is "${stop}" "Y" { ... }`.
-- Names use letters, digits, `.`, `_` and `-`. Keep either the file or the
-  directory, not both. Hidden files and other extensions are ignored.
-- In Fastmail's script each file starts with a
-  `#### Managed by fastmail-sieve: file 20-money.sieve ####` comment. `pull`
-  uses those comments to put the rules back into the right files, so leave them
-  where they are if you edit the script in Fastmail. If they are missing,
-  `pull` stops and changes nothing. After splitting a file, `push` before you
-  `pull`.
-- `pull` also deletes a local file that Fastmail's script does not have. It
-  lists the file and asks first.
+Fastmail has no `include`, so `fastmail-sieve` puts the content of each file in
+its place when it assembles the script. That makes a few things different from a
+server that supports it:
+
+- Variables are shared: an included file sees and changes the same variables as
+  the file that includes it. The RFC keeps them apart unless they are declared
+  `global`; here `global` and `return` are not supported, and no
+  `require "include"` is needed.
+- Write each `include` on a line of its own. `:personal` is accepted and is the
+  default; `:global`, `:once` and `:optional` are refused.
+- A file can only be included once in the whole project, so that `pull` knows
+  where its rules go. Included files can include others.
+
+Each file must be valid on its own: an `if`/`elsif` chain cannot continue in
+another file. Names use letters, digits, `.`, `_` and `-`, without the `.sieve`.
+`lint` warns about a file in `rules/` that nothing includes, because its rules
+never run.
+
+In Fastmail's script each included file sits between two comments:
+
+```text
+#### Managed by fastmail-sieve: include "money"; ####
+#### Managed by fastmail-sieve: include end: "money" ####
+```
+
+`pull` uses them to put the rules back into the right files, so leave them where
+they are if you edit the script in Fastmail. If they are missing or damaged,
+`pull` stops and changes nothing. After splitting a file, `push` before you
+`pull`. `pull` also deletes a file you include but Fastmail's script does not. It
+lists the file and asks first.
+
+### Moving from a directory of files
+
+Version 0.5 read a fragment from a directory such as `rules/middle/*.sieve`. That
+is gone. Move the files to `rules/`, write a `rules/middle.sieve` that includes
+them in the order they ran, then `push` before you `pull`. The rules stay the
+same; only the comments around them change.
 
 ## Folder ids and names
 

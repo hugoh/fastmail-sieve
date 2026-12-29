@@ -4,8 +4,8 @@ Fastmail builds your Sieve script from several parts: its own generated code
 (spam, blocked senders, your Settings > Filters & Rules), and three places
 for your own code that run before and after those parts. `fastmail-sieve`
 reads the whole script, shows you all of it, and only ever writes those three
-blocks, which are your three fragment files (or directories of files, see
-[Splitting a long file](writing-rules.md#splitting-a-long-file)).
+blocks, which are your three fragment files (and the files
+they [include](writing-rules.md#splitting-a-long-file)).
 
 Each block is wrapped in a pair of marker comments, which must stay where they
 are:

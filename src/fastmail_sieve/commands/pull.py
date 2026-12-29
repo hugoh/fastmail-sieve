@@ -4,7 +4,8 @@ from fastmail_sieve.commands._options import confirm, invoke, progress_console
 from fastmail_sieve.fastmail.blocks import NO_BLOCKS
 from fastmail_sieve.project import FRAGMENT_HEADERS
 from fastmail_sieve.remote import load_remote
-from fastmail_sieve.sieve.script import split, split_files
+from fastmail_sieve.sieve.includes import extract, included_names
+from fastmail_sieve.sieve.script import split
 from fastmail_sieve.ui.tables import echo
 
 
@@ -22,24 +23,42 @@ def command(ctx, **options):
 
 
 def _incoming(project, blocks):
-    """name -> text of the files that the blocks become. A block you keep split goes
-    back into the files its comments name."""
+    """name -> text of the files that the blocks become."""
     files = {}
     for fragment, content in zip(project.fragment_files, blocks, strict=True):
-        if not project.split_names(fragment):
-            files[fragment] = content
-            continue
-        directory = fragment.removesuffix(".sieve")
         try:
-            parts = split_files(content)
-        except RuntimeError as error:
+            text, included = extract(content)
+            for name in included:
+                if project.include_file(name) in files:
+                    raise ValueError(f"{name!r} is also included by another block")
+        except ValueError as error:
             raise RuntimeError(
-                f"cannot pull into {directory}/: Fastmail's block does not say which "
-                f"file its rules belong to ({error}). Push your files first, or "
-                f"replace the directory with an empty {fragment} to pull it whole"
+                f"cannot pull {fragment}: the include comments in Fastmail's block "
+                f"are damaged ({error}). Push your files, or repair the comments"
             ) from error
-        files |= {f"{directory}/{name}": text for name, text in parts.items()}
+        if not included and _included_files(project, fragment):
+            raise RuntimeError(
+                f"cannot pull {fragment}: it includes other files, but Fastmail's "
+                "block has no include comments to say which file its rules belong "
+                f"to. Push your files first, or empty {fragment} to pull it whole"
+            )
+        files[fragment] = text
+        files |= {project.include_file(name): body for name, body in included.items()}
     return files
+
+
+def _included_files(project, name, seen=()):
+    """The files that a local file includes, directly or not. Ones that do not
+    exist are skipped: a pull can bring them back."""
+    try:
+        names = included_names(_read(project, name) or "")
+    except ValueError as error:
+        raise RuntimeError(f"{name}: {error}") from error
+    found = []
+    for file in map(project.include_file, names):
+        if file not in (*seen, *found) and _read(project, file) is not None:
+            found += [file, *_included_files(project, file, (*seen, *found, file))]
+    return found
 
 
 def _read(project, name):
@@ -70,7 +89,7 @@ def run(args, project):
     removed = [
         name
         for fragment in project.fragment_files
-        for name in project.split_names(fragment)
+        for name in _included_files(project, fragment)
         if name not in incoming
     ]
     at_risk = [
