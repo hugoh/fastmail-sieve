@@ -59,6 +59,14 @@ def live_fragments(text):
         return ("", "", "")
 
 
+def managed_block(fragment):
+    """One fragment between its markers, as a push writes it."""
+    if contains_marker(fragment):
+        raise ValueError("a fragment must not contain managed-block markers")
+    body = fragment.removesuffix("\n") + "\n" if fragment else ""
+    return f"{MARKER_START}\n{body}{MARKER_END}\n"
+
+
 def assemble(skeleton, top, middle, bottom):
     fragments = (top, middle, bottom)
     if any(contains_marker(f) for f in fragments):

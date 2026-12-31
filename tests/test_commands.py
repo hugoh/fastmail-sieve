@@ -11,6 +11,7 @@ from fastmail_sieve.config import Config
 from fastmail_sieve.config import Project as RulesProject
 from fastmail_sieve.sieve.lint import FASTMAIL_REQUIRE
 from fastmail_sieve.sieve.script import (
+    BLOCK_NAMES,
     MARKER_END,
     MARKER_START,
     assemble,
@@ -76,6 +77,45 @@ class TerminalSafetyTest(Project):
         self.hostile_remote(outside_the_blocks=True)
         code, out, _ = run("assemble", "--from-file", "remote.sieve")
         self.assertIn("\x1b[2J", out)
+
+
+class AssembleBlockTest(Project):
+    middle = 'include "home";\n'
+
+    def setUp(self):
+        super().setUp()
+        Path("rules/home.sieve").write_text(FILE_A_RULE)
+
+    def test_blocks_are_the_ones_in_the_full_script_without_fetching_it(self):
+        _, full, _ = run("assemble", "--from-file", "remote.sieve")
+        with mock.patch("fastmail_sieve.remote.fetch_script") as fetch:
+            blocks = [run("assemble", "--block", name) for name in BLOCK_NAMES]
+        fetch.assert_not_called()
+        self.assertEqual([code for code, _, _ in blocks], [0, 0, 0])
+        top, middle, bottom = (out for _, out, _ in blocks)
+        self.assertEqual(top, f"{BLOCK}\n")
+        self.assertIn(FILE_A_RULE, middle)
+        self.assertEqual(
+            full,
+            f"{FASTMAIL_REQUIRE}{top}### blocked\n{middle}### rules\n{bottom}",
+        )
+
+    def test_output_writes_the_block_to_a_file(self):
+        _, printed, _ = run("assemble", "--block", "middle")
+        run("assemble", "--block", "middle", "--output", "middle.txt")
+        self.assertEqual(Path("middle.txt").read_text(), printed)
+
+    def test_a_fragment_with_markers_is_refused(self):
+        Path(FRAGMENTS[0]).write_text(f"{BLOCK}\n")
+        code, out, err = run("assemble", "--block", "top")
+        self.assertNotEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertIn("must not contain managed-block markers", err)
+
+    def test_from_file_is_refused(self):
+        code, _, err = run("assemble", "--block", "top", "--from-file", "remote.sieve")
+        self.assertEqual(code, 2)
+        self.assertIn("drop --from-file", err)
 
 
 class LintFixTest(Project):
