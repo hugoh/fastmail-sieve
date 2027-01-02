@@ -17,14 +17,14 @@ concurrency:
 jobs:
   # hk runs lint, type checks, the unit tests and package-check (the `ci` profile).
   hk:
-    uses: hugoh/gh-workflows/.github/workflows/hk.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    uses: hugoh/gh-workflows/.github/workflows/hk.yml@604384c62d85740168d7f96628d99eb33357367f # v1.58.3
     permissions:
       contents: read
       packages: read
       statuses: write
 
   site:
-    uses: hugoh/gh-workflows/.github/workflows/pages-build.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    uses: hugoh/gh-workflows/.github/workflows/pages-build.yml@604384c62d85740168d7f96628d99eb33357367f # v1.58.3
     permissions:
       contents: read
 
@@ -45,7 +45,7 @@ jobs:
   release:
     needs: ci-gate
     if: github.event_name == 'push'
-    uses: hugoh/gh-workflows/.github/workflows/release.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    uses: hugoh/gh-workflows/.github/workflows/release.yml@604384c62d85740168d7f96628d99eb33357367f # v1.58.3
     permissions:
       contents: write
       id-token: write
@@ -66,7 +66,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ needs.release.outputs.tag }}
 
-      - uses: hugoh/gh-workflows/setup@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+      - uses: hugoh/gh-workflows/setup@604384c62d85740168d7f96628d99eb33357367f # v1.58.3
 
       - name: Build package
         run: uv build
@@ -79,7 +79,7 @@ jobs:
   pages:
     needs: ci-gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: hugoh/gh-workflows/.github/workflows/pages-deploy.yml@c5403d877306a7a5900786c61f2a9be50347ab08 # v1.58.2
+    uses: hugoh/gh-workflows/.github/workflows/pages-deploy.yml@604384c62d85740168d7f96628d99eb33357367f # v1.58.3
     permissions:
       pages: write
       id-token: write
